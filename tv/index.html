@@ -50,19 +50,19 @@
             font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
             transition:opacity .45s ease; }
         /* the graffiti mark, built like the fm page's (logo + Archivo ".fm").
-           Big, top-centre until the first tap for sound; then it glides to
+           Big, centred just above the tap button until the first tap for sound; then it glides to
            the top-left corner, small, and stays as the way back to the radio. */
         @property --w { syntax:'<length>'; inherits:true; initial-value:110px; }
         #brand { position:absolute; z-index:3; display:flex; align-items:flex-end;
             text-decoration:none; --w:min(74vw, 560px);
-            top:11%; left:50%; transform:translateX(-50%);
+            top:50%; left:50%; transform:translate(-50%, calc(-100% - 18px));
             transition:--w .8s var(--glide), top .8s var(--glide), left .8s var(--glide),
                        transform .8s var(--glide); }
         #brand img { width:var(--w); display:block; filter:drop-shadow(0 2px 8px rgba(0,0,0,.45)); }
         #brand span { font-family:var(--disp); font-weight:900; line-height:1; color:var(--paper);
             font-size:calc(var(--w) * .138); margin-left:calc(var(--w) * -.035); margin-bottom:2%;
             text-shadow:0 1px 6px rgba(0,0,0,.55); }
-        body:not(.muted) #brand { --w:108px; top:14px; left:16px; transform:translateX(0); }
+        body:not(.muted) #brand { --w:108px; top:14px; left:16px; transform:translate(0, 0); }
         #controls { bottom:16px; right:16px; }
         #controls button[hidden] { display:none; }
         #controls button { background:none; border:none; cursor:pointer; padding:0; color:inherit;
@@ -72,7 +72,7 @@
         body.idle .chrome { opacity:0; pointer-events:none; }
 
         /* sound is off until the first tap (browsers block autoplay with sound) */
-        #unmute { position:absolute; z-index:3; left:50%; bottom:16px; transform:translateX(-50%);
+        #unmute { position:absolute; z-index:3; left:50%; top:50%; transform:translateX(-50%);
             background:var(--accent); color:var(--paper); border:none; cursor:pointer;
             padding:12px 22px; font-family:var(--mono); font-size:11px; font-weight:700;
             letter-spacing:3px; text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35); }
@@ -90,7 +90,7 @@
             <div id="slate-text">Tuning in</div>
         </div>
 
-        <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.fm</span></a>
+        <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.tv</span></a>
 
         <div class="chrome" id="controls">
             <button id="view" aria-label="Change view">Fit</button>
@@ -226,8 +226,8 @@ const bgCtx = bg.getContext('2d');
 const VIEW_LABEL = { fit: 'Fit', fill: 'Fill', rotate: 'Rotate' };
 const portrait = () => matchMedia('(orientation: portrait)').matches;
 const touch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;   // phones, tablets
-// phones get fill + rotate only; fit (letterbox over the blur) is for big screens
-const views = () => touch() ? (portrait() ? ['fill', 'rotate'] : ['fill'])
+// phones get fit + rotate only; fill (cropped to the screen) is for big screens
+const views = () => touch() ? (portrait() ? ['fit', 'rotate'] : ['fit'])
                             : (portrait() ? ['fit', 'fill', 'rotate'] : ['fit', 'fill']);
 let view = null;
 try { view = localStorage.getItem('cuceu-tv-view'); } catch {}
