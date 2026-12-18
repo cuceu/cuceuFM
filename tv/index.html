@@ -17,6 +17,7 @@
             --ink:#0b0b0b; --paper:#f7f6f4; --dim:#8b877e; --accent:#dc772b;
             --mono:'Space Mono', ui-monospace, monospace;
             --disp:'Archivo', system-ui, sans-serif;
+            --glide:cubic-bezier(.4,0,.2,1);
         }
         * { box-sizing:border-box; margin:0; }
         html, body { height:100dvh; overflow:hidden; background:var(--ink); color:var(--paper); }
@@ -40,9 +41,6 @@
         #slate { position:absolute; inset:0; display:grid; place-items:center; gap:18px;
             align-content:center; background:var(--ink); text-align:center; padding:24px; }
         body.playing #slate { display:none; }
-        .brand { font-family:var(--disp); font-weight:900; font-size:clamp(34px, 7vw, 72px);
-            letter-spacing:-0.03em; line-height:1; }
-        .brand span { color:var(--accent); }
         #slate-text { font-size:11px; font-weight:700; letter-spacing:4px; text-transform:uppercase;
             color:var(--dim); }
 
@@ -51,11 +49,22 @@
             background:var(--paper); color:var(--ink); padding:7px 11px;
             font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
             transition:opacity .45s ease; }
-        #mark { top:16px; left:16px; text-decoration:none; }
-        #mark i { width:8px; height:8px; border-radius:50%; background:var(--dim); }
-        body.playing #mark i { background:var(--accent); animation:blink 1s steps(2) infinite alternate; }
-        @keyframes blink { from{opacity:1} to{opacity:.25} }
+        /* the graffiti mark, built like the fm page's (logo + Archivo ".fm").
+           Big, top-centre until the first tap for sound; then it glides to
+           the top-left corner, small, and stays as the way back to the radio. */
+        @property --w { syntax:'<length>'; inherits:true; initial-value:110px; }
+        #brand { position:absolute; z-index:3; display:flex; align-items:flex-end;
+            text-decoration:none; --w:min(74vw, 560px);
+            top:11%; left:50%; transform:translateX(-50%);
+            transition:--w .8s var(--glide), top .8s var(--glide), left .8s var(--glide),
+                       transform .8s var(--glide); }
+        #brand img { width:var(--w); display:block; filter:drop-shadow(0 2px 8px rgba(0,0,0,.45)); }
+        #brand span { font-family:var(--disp); font-weight:900; line-height:1; color:var(--paper);
+            font-size:calc(var(--w) * .138); margin-left:calc(var(--w) * -.035); margin-bottom:2%;
+            text-shadow:0 1px 6px rgba(0,0,0,.55); }
+        body:not(.muted) #brand { --w:108px; top:14px; left:16px; transform:translateX(0); }
         #controls { bottom:16px; right:16px; }
+        #controls button[hidden] { display:none; }
         #controls button { background:none; border:none; cursor:pointer; padding:0; color:inherit;
             font:inherit; letter-spacing:inherit; text-transform:inherit; display:flex; align-items:center; gap:6px; }
         #controls button:hover { color:var(--accent); }
@@ -69,7 +78,7 @@
             letter-spacing:3px; text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35); }
         body:not(.muted) #unmute, body:not(.playing) #unmute { display:none; }
 
-        @media (prefers-reduced-motion: reduce) { body.playing #mark i { animation:none; } }
+        @media (prefers-reduced-motion: reduce) { #brand { transition:none; } }
     </style>
 </head>
 <body class="muted">
@@ -78,11 +87,10 @@
         <video id="tv" playsinline muted autoplay aria-label="cuceu.fm live visuals"></video>
 
         <div id="slate" role="status">
-            <div class="brand">cuceu<span>.</span>tv</div>
             <div id="slate-text">Tuning in</div>
         </div>
 
-        <a class="chrome" id="mark" href="/fm/" title="Back to the radio"><i></i>cuceu.tv · live</a>
+        <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.fm</span></a>
 
         <div class="chrome" id="controls">
             <button id="view" aria-label="Change view">Fit</button>
@@ -217,16 +225,22 @@ const bg = document.getElementById('bg');
 const bgCtx = bg.getContext('2d');
 const VIEW_LABEL = { fit: 'Fit', fill: 'Fill', rotate: 'Rotate' };
 const portrait = () => matchMedia('(orientation: portrait)').matches;
-let view = 'fit';
-try { view = localStorage.getItem('cuceu-tv-view') || 'fit'; } catch {}
+const touch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;   // phones, tablets
+// phones get fill + rotate only; fit (letterbox over the blur) is for big screens
+const views = () => touch() ? (portrait() ? ['fill', 'rotate'] : ['fill'])
+                            : (portrait() ? ['fit', 'fill', 'rotate'] : ['fit', 'fill']);
+let view = null;
+try { view = localStorage.getItem('cuceu-tv-view'); } catch {}
 
 function applyView() {
-    if (view === 'rotate' && !portrait()) view = 'fit';   // rotating only helps a portrait screen
+    const ok = views();
+    if (!ok.includes(view)) view = ok[0];
     body.dataset.view = view;
     viewBtn.textContent = VIEW_LABEL[view];
+    viewBtn.hidden = ok.length < 2;   // nothing to switch between
 }
 viewBtn.addEventListener('click', () => {
-    const order = portrait() ? ['fit', 'fill', 'rotate'] : ['fit', 'fill'];
+    const order = views();
     view = order[(order.indexOf(view) + 1) % order.length];
     try { localStorage.setItem('cuceu-tv-view', view); } catch {}
     applyView();
