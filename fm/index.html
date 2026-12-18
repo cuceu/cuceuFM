@@ -218,6 +218,42 @@
             transition:color .2s, border-color .2s; }
         .mode-btn:hover { color:var(--ink); }
         .mode-btn.active { color:var(--ink); border-bottom-color:var(--accent); }
+        /* live dot on the Video tab — orange while the visuals are on air */
+        .mode-btn .tv-dot { display:inline-block; width:6px; height:6px; margin-left:6px;
+            border-radius:50%; background:var(--line); vertical-align:1px; }
+        body.tv-live .mode-btn .tv-dot { background:var(--accent); }
+
+        /* ── VIDEO MODE — the TouchDesigner stream replaces the wall ── */
+        #tv, #tv-slate { position:absolute; inset:0; width:100%; height:100%; z-index:2;
+            background:#0b0b0b; display:none; }
+        #tv { object-fit:cover; }
+        #tv-slate { place-items:center; color:var(--paper); padding:24px; text-align:center;
+            font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:4px;
+            text-transform:uppercase; }
+        #tv-slate.tap { cursor:pointer; }
+        body[data-active-mode="video"] #tv { display:block; }
+        body[data-active-mode="video"].tv-waiting #tv-slate { display:grid; }
+        body[data-active-mode="video"] #overlay, body[data-active-mode="video"] #under,
+        body[data-active-mode="video"] #scrim, body[data-active-mode="video"] .wall-row { display:none; }
+        /* the shot is laid out taller than the stage, which lets the stage be
+           scrolled (focus, find-in-page) and drags the picture off its top.
+           It's hidden behind the video anyway, so take it out of the flow. */
+        body[data-active-mode="video"] #wall, body[data-active-mode="video"] #viz { display:none; }
+        /* chrome over the picture sits on paper chips so it reads on any frame */
+        body[data-active-mode="video"] #clock,
+        body[data-active-mode="video"] #modes { background:var(--paper); padding:7px 10px; }
+        body[data-active-mode="video"] #clock { top:18px; }
+        /* TV mode: chrome and cursor sleep after a few still seconds. filter,
+           not opacity — the load-in fadeIn animation pins opacity at 1. */
+        body[data-active-mode="video"] .back, body[data-active-mode="video"] #clock,
+        body[data-active-mode="video"] #modes { transition:filter .45s ease; }
+        body.tv-idle[data-active-mode="video"] { cursor:none; }
+        body.tv-idle[data-active-mode="video"] .back, body.tv-idle[data-active-mode="video"] #clock,
+        body.tv-idle[data-active-mode="video"] #modes { filter:opacity(0); pointer-events:none; }
+        .tv-full { display:none; background:none; border:none; cursor:pointer; padding:0;
+            color:var(--ink); line-height:0; transition:color .2s; }
+        .tv-full:hover { color:var(--accent); }
+        body[data-active-mode="video"] .tv-full { display:block; }
 
         /* ── LOAD CHOREOGRAPHY ───────────────────────── */
         @keyframes wallIn { from{opacity:0; transform:scale(1.02)} to{opacity:1; transform:scale(1)} }
@@ -254,6 +290,8 @@
         <div class="bleed" id="bleed-r"></div>
         <img id="wall" src="IMG_1148.webp" alt="">
         <div id="scrim"></div>
+        <video id="tv" playsinline preload="none" aria-label="Live visuals from TouchDesigner"></video>
+        <div id="tv-slate" role="status"><span id="tv-slate-text">Visuals off air</span></div>
 
         <a class="back" href="/">← Back</a>
         <span id="clock">THURSDAY | 0:00 AM</span>
@@ -293,9 +331,15 @@
                     </svg>
                 </button>
             </div>
+            <button class="tv-full" id="tv-full" aria-label="Fullscreen" title="Fullscreen">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+                </svg>
+            </button>
             <div class="mode-row">
                 <button class="mode-btn active" data-mode="clean">Clean</button>
                 <button class="mode-btn" data-mode="dvd">DVD</button>
+                <button class="mode-btn" data-mode="video" title="Live visuals from TouchDesigner, with sound">Video<i class="tv-dot" aria-hidden="true"></i></button>
             </div>
 
             <div id="viz-panel">
@@ -630,6 +674,14 @@ function applyViz(on, persist) {
     else {
         if (!vizReady) vizReady = CuceuViz.init(vizCanvas);
         if (vizReady) {
+            // The stream may already be playing — togglePlay could only attach
+            // if the engine existed at the time, and the wallpaper defaults
+            // off, so play-then-wallpaper left the analyser with no source at
+            // all: zeros, which realSpectrum reads as silence and quietly
+            // swaps for the idle drift. A deaf wallpaper with nothing logged.
+            // createMediaElementSource is a one-shot, so this is the only
+            // other chance to tap it, and we are inside the button's gesture.
+            if (playing) CuceuViz.attachAudio(player);
             CuceuViz.setPalette(Store.get('cuceu-fm-viz-pal', 'paper'), vizTheme());
             CuceuViz.setParams(Store.get('cuceu-fm-viz-params', {}));
             CuceuViz.setSource(playing ? 'live' : 'idle');
@@ -685,11 +737,14 @@ let dvdAnimId = null, bx = 0, by = 0, vx = 0, vy = 0, lastT = 0;
 
 function setMode(mode) {
     if (mode === currentMode) return;
+    const wasVideo = currentMode === 'video';
     currentMode = mode;
     document.body.dataset.activeMode = mode;
     modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-    Store.set('cuceu-fm-mode', mode);
+    // video needs a tap to start with sound, so a reload lands on the last wall mode
+    if (mode !== 'video') Store.set('cuceu-fm-mode', mode);
     if (mode === 'dvd') startBounce(); else stopBounce();
+    if (mode === 'video') enterVideo(); else if (wasVideo) exitVideo();
 }
 modeBtns.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
@@ -720,6 +775,149 @@ function dvdFrame(now) {
     dvdAnimId = requestAnimationFrame(dvdFrame);
 }
 function stopBounce() { cancelAnimationFrame(dvdAnimId); dvdAnimId = null; }
+
+/* ── VIDEO MODE — the TouchDesigner stream, picture and sound ───
+   OBS on the Mac publishes to MediaMTX, which serves HLS. The stream
+   carries its own sound, so the radio stops while it plays: the two run
+   on different delays and must never be heard together. */
+const tv = document.getElementById('tv');
+const tvSlate = document.getElementById('tv-slate');
+const tvSlateText = document.getElementById('tv-slate-text');
+// On the live site the stream comes through the Cloudflare tunnel; when the
+// page is served from the Mac itself (localhost or its LAN address), read
+// MediaMTX directly.
+const TV_URL = location.protocol === 'https:'
+    ? 'https://tv.cuceu.co.uk/live/tv/index.m3u8'
+    : `http://${location.hostname}:8888/live/tv/index.m3u8`;
+const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+const HLS_SRI = 'sha256-maQwL8IULTbCIas0qIoIBO/h9GcLRCDajipxL0932Fo=';
+const NATIVE_HLS = tv.canPlayType('application/vnd.apple.mpegurl') !== '';
+let hls = null, hlsLoading = null, tvRetry = null, tvIdle = null, radioWasOn = false;
+let tvLastT = -1, tvStuck = 0;
+
+function setTvLive(on) { document.body.classList.toggle('tv-live', on); }
+function slate(text, tap = false) {
+    tvSlateText.textContent = text;
+    tvSlate.classList.toggle('tap', tap);
+    document.body.classList.add('tv-waiting');
+}
+
+/* hls.js only where HLS isn't native (Chrome, Firefox, most smart TVs).
+   Safari plays it natively, which also keeps AirPlay working. */
+function loadHls() {
+    if (window.Hls) return Promise.resolve();
+    if (!hlsLoading) hlsLoading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = HLS_SRC; s.integrity = HLS_SRI; s.crossOrigin = 'anonymous';
+        s.onload = resolve;
+        s.onerror = () => { hlsLoading = null; reject(new Error('hls.js failed to load')); };
+        document.head.appendChild(s);
+    });
+    return hlsLoading;
+}
+
+function playTv() {
+    tv.volume = player.volume;
+    tv.play().catch(err => {
+        // NotAllowed = autoplay with sound was blocked, so it needs one tap.
+        // Anything else (a retry aborted it, the stream went away) is
+        // handled by the error path.
+        if (err && err.name === 'NotAllowedError') slate('Tap to start', true);
+    });
+}
+
+function startTv() {
+    clearTimeout(tvRetry);
+    if (NATIVE_HLS) { tv.src = TV_URL; playTv(); return; }
+    loadHls().then(() => {
+        if (currentMode !== 'video' || hls) return;
+        if (!window.Hls || !Hls.isSupported()) { slate('This browser can’t play the visuals'); return; }
+        hls = new Hls();
+        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) retryTv(); });
+        hls.loadSource(TV_URL);
+        hls.attachMedia(tv);
+        playTv();
+    }).catch(() => slate('Couldn’t load the player'));
+}
+
+function stopTv() {
+    if (hls) { hls.destroy(); hls = null; }
+    tv.pause();
+    tv.removeAttribute('src');
+    tv.load();
+    tvLastT = -1; tvStuck = 0;
+}
+
+/* stream down or dropped: show the slate and keep knocking */
+function retryTv() {
+    stopTv();
+    setTvLive(false);
+    slate('Visuals off air');
+    clearTimeout(tvRetry);
+    tvRetry = setTimeout(() => { if (currentMode === 'video') startTv(); }, 5000);
+}
+
+tv.addEventListener('playing', () => { document.body.classList.remove('tv-waiting'); setTvLive(true); });
+tv.addEventListener('error', () => { if (currentMode === 'video' && tv.getAttribute('src')) retryTv(); });
+tvSlate.addEventListener('click', () => {
+    if (tvSlate.classList.contains('tap')) { slate('Tuning in'); playTv(); }
+});
+
+/* a native player can sit on a frozen frame after the publisher stops:
+   if the clock hasn't moved for ~12s, start over */
+setInterval(() => {
+    if (currentMode !== 'video' || tv.paused || document.body.classList.contains('tv-waiting')) return;
+    tvStuck = tv.currentTime === tvLastT ? tvStuck + 1 : 0;
+    tvLastT = tv.currentTime;
+    if (tvStuck >= 3) retryTv();
+}, 4000);
+
+function enterVideo() {
+    radioWasOn = playing;
+    if (playing) togglePlay();                // radio off: the stream has its own sound
+    if (vizReady && vizOn) CuceuViz.stop();   // the wallpaper is hidden behind the picture
+    stage.scrollTop = 0;
+    slate('Tuning in');
+    startTv();
+    pokeTvIdle();
+}
+
+function exitVideo() {
+    clearTimeout(tvRetry);
+    stopTv();
+    document.body.classList.remove('tv-waiting', 'tv-idle');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (vizReady && vizOn) CuceuViz.start();
+    layout();                                  // the shot is back in the flow
+    if (radioWasOn && !playing && isOnline) togglePlay();   // pick the radio back up
+}
+
+/* fullscreen the stage, not just the video, so the mode switch stays reachable */
+function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+    else if (tv.webkitEnterFullscreen) tv.webkitEnterFullscreen();   // iPhone
+}
+document.getElementById('tv-full').addEventListener('click', toggleFullscreen);
+tv.addEventListener('dblclick', toggleFullscreen);
+
+/* TV mode: chrome and cursor sleep after 3s without input */
+function pokeTvIdle() {
+    document.body.classList.remove('tv-idle');
+    clearTimeout(tvIdle);
+    if (currentMode === 'video') tvIdle = setTimeout(() => document.body.classList.add('tv-idle'), 3000);
+}
+['pointermove', 'pointerdown', 'keydown'].forEach(e =>
+    document.addEventListener(e, pokeTvIdle, { passive: true }));
+
+/* the dot on the Video tab: is anything being broadcast right now? */
+async function probeTv() {
+    if (currentMode === 'video') return;   // while watching, the player reports instead
+    try { setTvLive((await fetch(TV_URL, { cache: 'no-store' })).ok); }
+    catch { setTvLive(false); }
+}
+probeTv();
+setInterval(probeTv, 15000);
 
 /* ── POLLING ────────────────────────────────────────────────── */
 updateTicker('CUCEU.FM — STANDBY');
