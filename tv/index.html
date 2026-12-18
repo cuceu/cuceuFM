@@ -24,7 +24,17 @@
 
         /* the picture, edge to edge */
         main { position:fixed; inset:0; }
-        #tv { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:var(--ink); }
+        #tv { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent; }
+
+        /* VIEWS — fit (whole frame over a blurred copy of itself), fill (crop
+           to the screen), rotate (turned 90° so a portrait phone shows the
+           whole landscape frame, big) */
+        #bg { position:absolute; inset:-8%; width:116%; height:116%; display:none;
+            filter:blur(28px) brightness(.62) saturate(1.1); pointer-events:none; }
+        body[data-view="fit"] #bg, body[data-view="rotate"] #bg { display:block; }
+        body[data-view="fit"] #tv { object-fit:contain; }
+        body[data-view="rotate"] #tv { object-fit:contain; inset:auto; left:50%; top:50%;
+            width:100dvh; height:100dvw; transform:translate(-50%, -50%) rotate(90deg); }
 
         /* off air / tuning in — sits over the picture until it plays */
         #slate { position:absolute; inset:0; display:grid; place-items:center; gap:18px;
@@ -64,6 +74,7 @@
 </head>
 <body class="muted">
     <main>
+        <canvas id="bg" width="64" height="36" aria-hidden="true"></canvas>
         <video id="tv" playsinline muted autoplay aria-label="cuceu.fm live visuals"></video>
 
         <div id="slate" role="status">
@@ -74,6 +85,7 @@
         <a class="chrome" id="mark" href="/fm/" title="Back to the radio"><i></i>cuceu.tv · live</a>
 
         <div class="chrome" id="controls">
+            <button id="view" aria-label="Change view">Fit</button>
             <button id="sound" aria-label="Sound on">Sound on</button>
             <button id="full" aria-label="Fullscreen">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -184,7 +196,12 @@ document.getElementById('slate').addEventListener('click', () => {
 /* fullscreen the whole page so the controls stay reachable */
 function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().then(() => {
+            // Android phones: turn sideways for the full frame (iOS ignores this)
+            if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+        }).catch(() => {});
+    }
     else if (tv.webkitEnterFullscreen) tv.webkitEnterFullscreen();   // iPhone
 }
 document.getElementById('full').addEventListener('click', toggleFullscreen);
@@ -193,6 +210,38 @@ document.addEventListener('keydown', e => {
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     if (e.key === 'm' || e.key === 'M') setMuted(!tv.muted);
 });
+
+/* ── VIEWS: fit (blurred live backdrop) · fill · rotate (portrait only) ── */
+const viewBtn = document.getElementById('view');
+const bg = document.getElementById('bg');
+const bgCtx = bg.getContext('2d');
+const VIEW_LABEL = { fit: 'Fit', fill: 'Fill', rotate: 'Rotate' };
+const portrait = () => matchMedia('(orientation: portrait)').matches;
+let view = 'fit';
+try { view = localStorage.getItem('cuceu-tv-view') || 'fit'; } catch {}
+
+function applyView() {
+    if (view === 'rotate' && !portrait()) view = 'fit';   // rotating only helps a portrait screen
+    body.dataset.view = view;
+    viewBtn.textContent = VIEW_LABEL[view];
+}
+viewBtn.addEventListener('click', () => {
+    const order = portrait() ? ['fit', 'fill', 'rotate'] : ['fit', 'fill'];
+    view = order[(order.indexOf(view) + 1) % order.length];
+    try { localStorage.setItem('cuceu-tv-view', view); } catch {}
+    applyView();
+});
+matchMedia('(orientation: portrait)').addEventListener('change', applyView);
+applyView();
+
+/* the backdrop is the live picture itself, tiny and heavily blurred, so it
+   moves and shifts colour with the visuals. 64×36 at ~15fps costs nothing. */
+function drawBg() {
+    if (body.dataset.view !== 'fill' && body.classList.contains('playing') && tv.readyState >= 2) {
+        try { bgCtx.drawImage(tv, 0, 0, bg.width, bg.height); } catch {}
+    }
+}
+setInterval(drawBg, 66);
 
 /* keep the screen on while it's playing — TVs, tablets, laptops on a shelf */
 async function keepAwake() {
