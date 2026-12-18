@@ -74,8 +74,9 @@
         .dock-app:last-child { border-right:none; }
         .dock-app:hover { background:var(--ink); color:var(--bg); }
         .dock-app svg { width:16px; height:16px; flex-shrink:0; }
-        .dock-app.is-fm { color:var(--ink); }
-        .dock-app.is-fm:hover { background:var(--acid); color:#000; }
+        .dock-app.is-fm, .dock-app.is-tv { color:var(--ink); }
+        .dock-app.is-fm:hover, .dock-app.is-tv:hover { background:var(--acid); color:#000; }
+        #tv-badge:not(.live) .recording-dot { display:none; }
         .app-badge { display:none; align-items:center; gap:5px; font-size:9px; letter-spacing:1px; color:var(--acid); }
         .app-badge.visible { display:inline-flex; }
         .dock-app:hover .app-badge { color:#000; }
@@ -141,9 +142,10 @@
             Radio
             <span class="app-badge" id="fm-badge"><span class="recording-dot" style="display:none;"></span><span id="fm-badge-text">Offline</span></span>
         </a>
-        <a href="/bin/index.html" class="dock-app internal-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-            Bin
+        <a href="/tv/" class="dock-app is-tv" target="_top" id="tv-app">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14"></rect><polyline points="8 2 12 7 16 2"></polyline></svg>
+            TV
+            <span class="app-badge visible" id="tv-badge"><span class="recording-dot"></span><span id="tv-badge-text">Offline</span></span>
         </a>
     </nav>
 
@@ -261,6 +263,21 @@
         }
         checkStream();
         setInterval(checkStream, 15000);
+
+        // ── TV: are the TouchDesigner visuals on air? ────────
+        // Over https the stream comes through the Cloudflare tunnel; served
+        // from the Mac itself (localhost / home network), ask MediaMTX directly.
+        const TV_URL = location.protocol === 'https:'
+            ? 'https://tv.cuceu.co.uk/live/tv/index.m3u8'
+            : `http://${location.hostname}:8888/live/tv/index.m3u8`;
+        async function checkTv() {
+            let live = false;
+            try { live = (await fetch(TV_URL, { cache: 'no-store' })).ok; } catch (e) { /* off air */ }
+            document.getElementById('tv-badge').classList.toggle('live', live);
+            document.getElementById('tv-badge-text').textContent = live ? 'On Air' : 'Offline';
+        }
+        checkTv();
+        setInterval(checkTv, 15000);
 
         // ── KEYBOARD SHORTCUTS (1-4 → dock items) ────────────
         document.addEventListener('keydown', (e) => {
