@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cuceu.tv</title>
+    <meta name="description" content="cuceu.fm live visuals — the radio, with pictures. Broadcasting from London.">
+    <meta property="og:title" content="cuceu.tv">
+    <meta property="og:description" content="Live visuals from cuceu.fm, broadcasting from London.">
+    <meta name="theme-color" content="#0b0b0b">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dominant-baseline=%22central%22 font-size=%2255%22 font-weight=%22900%22 font-family=%22Helvetica, Arial, sans-serif%22 letter-spacing=%22-2%22>.tv</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink:#0b0b0b; --paper:#f7f6f4; --dim:#8b877e; --accent:#dc772b;
+            --mono:'Space Mono', ui-monospace, monospace;
+            --disp:'Archivo', system-ui, sans-serif;
+        }
+        * { box-sizing:border-box; margin:0; }
+        html, body { height:100dvh; overflow:hidden; background:var(--ink); color:var(--paper); }
+        body { font-family:var(--mono); }
+
+        /* the picture, edge to edge */
+        main { position:fixed; inset:0; }
+        #tv { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:var(--ink); }
+
+        /* off air / tuning in — sits over the picture until it plays */
+        #slate { position:absolute; inset:0; display:grid; place-items:center; gap:18px;
+            align-content:center; background:var(--ink); text-align:center; padding:24px; }
+        body.playing #slate { display:none; }
+        .brand { font-family:var(--disp); font-weight:900; font-size:clamp(34px, 7vw, 72px);
+            letter-spacing:-0.03em; line-height:1; }
+        .brand span { color:var(--accent); }
+        #slate-text { font-size:11px; font-weight:700; letter-spacing:4px; text-transform:uppercase;
+            color:var(--dim); }
+
+        /* chrome: mark top-left, controls bottom-right — sleeps when idle */
+        .chrome { position:absolute; z-index:2; display:flex; align-items:center; gap:10px;
+            background:var(--paper); color:var(--ink); padding:7px 11px;
+            font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+            transition:opacity .45s ease; }
+        #mark { top:16px; left:16px; text-decoration:none; }
+        #mark i { width:8px; height:8px; border-radius:50%; background:var(--dim); }
+        body.playing #mark i { background:var(--accent); animation:blink 1s steps(2) infinite alternate; }
+        @keyframes blink { from{opacity:1} to{opacity:.25} }
+        #controls { bottom:16px; right:16px; }
+        #controls button { background:none; border:none; cursor:pointer; padding:0; color:inherit;
+            font:inherit; letter-spacing:inherit; text-transform:inherit; display:flex; align-items:center; gap:6px; }
+        #controls button:hover { color:var(--accent); }
+        body.idle { cursor:none; }
+        body.idle .chrome { opacity:0; pointer-events:none; }
+
+        /* sound is off until the first tap (browsers block autoplay with sound) */
+        #unmute { position:absolute; z-index:3; left:50%; bottom:16px; transform:translateX(-50%);
+            background:var(--accent); color:var(--paper); border:none; cursor:pointer;
+            padding:12px 22px; font-family:var(--mono); font-size:11px; font-weight:700;
+            letter-spacing:3px; text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35); }
+        body:not(.muted) #unmute, body:not(.playing) #unmute { display:none; }
+
+        @media (prefers-reduced-motion: reduce) { body.playing #mark i { animation:none; } }
+    </style>
+</head>
+<body class="muted">
+    <main>
+        <video id="tv" playsinline muted autoplay aria-label="cuceu.fm live visuals"></video>
+
+        <div id="slate" role="status">
+            <div class="brand">cuceu<span>.</span>tv</div>
+            <div id="slate-text">Tuning in</div>
+        </div>
+
+        <a class="chrome" id="mark" href="/fm/" title="Back to the radio"><i></i>cuceu.tv · live</a>
+
+        <div class="chrome" id="controls">
+            <button id="sound" aria-label="Sound on">Sound on</button>
+            <button id="full" aria-label="Fullscreen">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+                </svg>Full
+            </button>
+        </div>
+
+        <button id="unmute">Tap for sound</button>
+    </main>
+
+<script>
+'use strict';
+
+/* cuceu.tv — the TouchDesigner stream on its own page.
+   OBS → MediaMTX on the Mac → Cloudflare tunnel (tv.cuceu.co.uk) → HLS.
+   Starts muted so it can autoplay (TVs, kiosks); one tap turns sound on. */
+const tv = document.getElementById('tv');
+const slateText = document.getElementById('slate-text');
+const soundBtn = document.getElementById('sound');
+const body = document.body;
+
+// served from the Mac itself (localhost / home network) → read MediaMTX directly
+const TV_URL = location.protocol === 'https:'
+    ? 'https://tv.cuceu.co.uk/live/tv/index.m3u8'
+    : `http://${location.hostname}:8888/live/tv/index.m3u8`;
+const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+const HLS_SRI = 'sha256-maQwL8IULTbCIas0qIoIBO/h9GcLRCDajipxL0932Fo=';
+const NATIVE_HLS = tv.canPlayType('application/vnd.apple.mpegurl') !== '';
+
+let hls = null, hlsLoading = null, retryT = null, idleT = null, wakeLock = null;
+let lastT = -1, stuck = 0;
+
+function setSlate(text) { slateText.textContent = text; body.classList.remove('playing'); }
+
+function loadHls() {
+    if (window.Hls) return Promise.resolve();
+    if (!hlsLoading) hlsLoading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = HLS_SRC; s.integrity = HLS_SRI; s.crossOrigin = 'anonymous';
+        s.onload = resolve;
+        s.onerror = () => { hlsLoading = null; reject(new Error('hls.js failed to load')); };
+        document.head.appendChild(s);
+    });
+    return hlsLoading;
+}
+
+function play() {
+    tv.play().catch(err => {
+        // only a blocked autoplay needs the viewer; other failures retry on their own
+        if (err && err.name === 'NotAllowedError') setSlate('Tap to start');
+    });
+}
+
+function start() {
+    clearTimeout(retryT);
+    if (NATIVE_HLS) { tv.src = TV_URL; play(); return; }   // Safari / iOS / Apple TV: keeps AirPlay
+    loadHls().then(() => {
+        if (hls) return;
+        if (!window.Hls || !Hls.isSupported()) { setSlate('This browser can’t play the stream'); return; }
+        hls = new Hls();
+        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) retry(); });
+        hls.loadSource(TV_URL);
+        hls.attachMedia(tv);
+        play();
+    }).catch(() => { setSlate('Couldn’t load the player'); retryT = setTimeout(start, 8000); });
+}
+
+function stop() {
+    if (hls) { hls.destroy(); hls = null; }
+    tv.pause(); tv.removeAttribute('src'); tv.load();
+    lastT = -1; stuck = 0;
+}
+
+/* nothing on air (or it dropped): show the slate and keep knocking */
+function retry() {
+    stop();
+    setSlate('Visuals off air — back soon');
+    clearTimeout(retryT);
+    retryT = setTimeout(start, 5000);
+}
+
+tv.addEventListener('playing', () => { body.classList.add('playing'); keepAwake(); });
+tv.addEventListener('error', () => { if (tv.getAttribute('src')) retry(); });
+
+/* a native player can freeze on the last frame when the stream stops */
+setInterval(() => {
+    if (tv.paused || !body.classList.contains('playing')) return;
+    stuck = tv.currentTime === lastT ? stuck + 1 : 0;
+    lastT = tv.currentTime;
+    if (stuck >= 3) retry();
+}, 4000);
+
+/* sound: off until a tap, because browsers block autoplay with sound */
+function setMuted(m) {
+    tv.muted = m;
+    body.classList.toggle('muted', m);
+    soundBtn.textContent = m ? 'Sound on' : 'Sound off';
+    soundBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
+    if (!m) play();
+}
+document.getElementById('unmute').addEventListener('click', () => setMuted(false));
+soundBtn.addEventListener('click', () => setMuted(!tv.muted));
+document.getElementById('slate').addEventListener('click', () => {
+    if (slateText.textContent === 'Tap to start') { setSlate('Tuning in'); setMuted(false); }
+});
+
+/* fullscreen the whole page so the controls stay reachable */
+function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    else if (tv.webkitEnterFullscreen) tv.webkitEnterFullscreen();   // iPhone
+}
+document.getElementById('full').addEventListener('click', toggleFullscreen);
+tv.addEventListener('dblclick', toggleFullscreen);
+document.addEventListener('keydown', e => {
+    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    if (e.key === 'm' || e.key === 'M') setMuted(!tv.muted);
+});
+
+/* keep the screen on while it's playing — TVs, tablets, laptops on a shelf */
+async function keepAwake() {
+    if (wakeLock || !('wakeLock' in navigator)) return;
+    try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && body.classList.contains('playing')) keepAwake(); });
+
+/* chrome and cursor sleep after 3s without input */
+function poke() {
+    body.classList.remove('idle');
+    clearTimeout(idleT);
+    idleT = setTimeout(() => body.classList.add('idle'), 3000);
+}
+['pointermove', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, poke, { passive: true }));
+
+poke();
+start();
+</script>
+</body>
+</html>
