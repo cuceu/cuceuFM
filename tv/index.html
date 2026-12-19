@@ -44,11 +44,31 @@
         #slate-text { font-size:11px; font-weight:700; letter-spacing:4px; text-transform:uppercase;
             color:var(--dim); }
 
-        /* chrome: mark top-left, controls bottom-right — sleeps when idle */
-        .chrome { position:absolute; z-index:2; display:flex; align-items:center; gap:10px;
-            background:var(--paper); color:var(--ink); padding:7px 11px;
-            font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
-            transition:opacity .45s ease; }
+        /* chrome: back bottom-left, controls bottom-right — sleeps when idle */
+        .chrome { position:absolute; z-index:2; bottom:16px; display:flex; align-items:center;
+            gap:8px; transition:opacity .45s ease; }
+        #home { left:16px; }
+        #controls { right:16px; }
+        /* chips: the radio page's "← Back" button, at TV size */
+        .chip { display:inline-flex; align-items:center; justify-content:center; gap:7px;
+            height:36px; min-width:36px; padding:0 13px; border:1px solid var(--ink);
+            background:var(--paper); color:var(--ink); cursor:pointer; text-decoration:none;
+            font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:1px;
+            text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35);
+            transition:background .2s, color .2s, border-color .2s; }
+        .chip.icon { width:36px; padding:0; }
+        .chip svg { width:16px; height:16px; flex-shrink:0; }
+        .chip[hidden] { display:none; }
+        .chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+        @media (hover:hover) {
+            .chip:hover { background:var(--accent); border-color:var(--accent); color:var(--paper); }
+        }
+        /* phones and tablets: thumb-sized */
+        @media (pointer:coarse) {
+            .chip { height:44px; min-width:44px; }
+            .chip.icon { width:44px; }
+            .chrome { bottom:14px; } #home { left:14px; } #controls { right:14px; }
+        }
         /* the graffiti mark, built like the fm page's (logo + Archivo ".fm").
            Big, centred just above the tap button until the first tap for sound; then it glides to
            the top-left corner, small, and stays as the way back to the radio. */
@@ -63,11 +83,6 @@
             font-size:calc(var(--w) * .138); margin-left:calc(var(--w) * -.035); margin-bottom:2%;
             text-shadow:0 1px 6px rgba(0,0,0,.55); }
         body:not(.muted) #brand { --w:108px; top:14px; left:16px; transform:translate(0, 0); }
-        #controls { bottom:16px; right:16px; }
-        #controls button[hidden] { display:none; }
-        #controls button { background:none; border:none; cursor:pointer; padding:0; color:inherit;
-            font:inherit; letter-spacing:inherit; text-transform:inherit; display:flex; align-items:center; gap:6px; }
-        #controls button:hover { color:var(--accent); }
         body.idle { cursor:none; }
         body.idle .chrome { opacity:0; pointer-events:none; }
 
@@ -92,14 +107,12 @@
 
         <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.tv</span></a>
 
+        <a class="chrome chip" id="home" href="/" target="_top">← Back</a>
+
         <div class="chrome" id="controls">
-            <button id="view" aria-label="Change view">Fit</button>
-            <button id="sound" aria-label="Sound on">Sound on</button>
-            <button id="full" aria-label="Fullscreen">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
-                </svg>Full
-            </button>
+            <button class="chip" id="view"></button>
+            <button class="chip icon" id="sound"></button>
+            <button class="chip icon" id="full"></button>
         </div>
 
         <button id="unmute">Tap for sound</button>
@@ -123,6 +136,20 @@ const TV_URL = location.protocol === 'https:'
 const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
 const HLS_SRI = 'sha256-maQwL8IULTbCIas0qIoIBO/h9GcLRCDajipxL0932Fo=';
 const NATIVE_HLS = tv.canPlayType('application/vnd.apple.mpegurl') !== '';
+
+/* icons for the chips: each shows the current state */
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SPEAKER = '<path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/>';
+const ICON = {
+    fit:    svg('<rect x="3" y="4" width="18" height="16" rx="2" opacity=".45"/><rect x="5.5" y="8.5" width="13" height="7"/>'),
+    fill:   svg('<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="12" height="10" fill="currentColor" stroke="none"/>'),
+    rotate: svg('<rect x="8" y="3" width="8" height="18" rx="2" opacity=".45"/><rect x="2.5" y="8.5" width="19" height="7" rx="1"/>'),
+    on:     svg(SPEAKER + '<path d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8.5 8.5 0 0 1 0 12"/>'),
+    off:    svg(SPEAKER + '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
+    full:   svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+    exit:   svg('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
+};
+function label(btn, text) { btn.setAttribute('aria-label', text); btn.title = text; }
 
 let hls = null, hlsLoading = null, retryT = null, idleT = null, wakeLock = null;
 let lastT = -1, stuck = 0;
@@ -188,13 +215,17 @@ setInterval(() => {
 }, 4000);
 
 /* sound: off until a tap, because browsers block autoplay with sound */
+function syncSound() {
+    soundBtn.innerHTML = tv.muted ? ICON.off : ICON.on;
+    label(soundBtn, tv.muted ? 'Sound is off — turn on (M)' : 'Sound is on — turn off (M)');
+}
 function setMuted(m) {
     tv.muted = m;
     body.classList.toggle('muted', m);
-    soundBtn.textContent = m ? 'Sound on' : 'Sound off';
-    soundBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
+    syncSound();
     if (!m) play();
 }
+syncSound();
 document.getElementById('unmute').addEventListener('click', () => setMuted(false));
 soundBtn.addEventListener('click', () => setMuted(!tv.muted));
 document.getElementById('slate').addEventListener('click', () => {
@@ -212,7 +243,17 @@ function toggleFullscreen() {
     }
     else if (tv.webkitEnterFullscreen) tv.webkitEnterFullscreen();   // iPhone
 }
-document.getElementById('full').addEventListener('click', toggleFullscreen);
+const fullBtn = document.getElementById('full');
+function syncFull() {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fullBtn.innerHTML = on ? ICON.exit : ICON.full;
+    label(fullBtn, on ? 'Exit fullscreen (F)' : 'Fullscreen (F)');
+}
+fullBtn.hidden = !(document.documentElement.requestFullscreen || tv.webkitEnterFullscreen);
+document.addEventListener('fullscreenchange', syncFull);
+document.addEventListener('webkitfullscreenchange', syncFull);
+syncFull();
+fullBtn.addEventListener('click', toggleFullscreen);
 tv.addEventListener('dblclick', toggleFullscreen);
 document.addEventListener('keydown', e => {
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
@@ -236,7 +277,8 @@ function applyView() {
     const ok = views();
     if (!ok.includes(view)) view = ok[0];
     body.dataset.view = view;
-    viewBtn.textContent = VIEW_LABEL[view];
+    viewBtn.innerHTML = ICON[view] + `<span>${VIEW_LABEL[view]}</span>`;
+    label(viewBtn, `View: ${VIEW_LABEL[view]} — tap to change`);
     viewBtn.hidden = ok.length < 2;   // nothing to switch between
 }
 viewBtn.addEventListener('click', () => {
