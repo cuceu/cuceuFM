@@ -227,6 +227,15 @@
         #tv, #tv-slate { position:absolute; inset:0; width:100%; height:100%; z-index:2;
             background:#0b0b0b; display:none; }
         #tv { object-fit:cover; }
+        /* phones, tablets and tall windows get the whole picture over a blurred
+           copy of itself, like /tv/; wide screens still fill the stage */
+        #tv-bg { position:absolute; inset:0; z-index:2; overflow:hidden; background:#0b0b0b; display:none; }
+        #tv-bg canvas { position:absolute; inset:-8%; width:116%; height:116%;
+            filter:blur(28px) brightness(.62) saturate(1.1); }
+        @media (orientation:portrait), (hover:none) and (pointer:coarse) {
+            body[data-active-mode="video"] #tv-bg { display:block; }
+            #tv { object-fit:contain; background:none; }
+        }
         #tv-slate { place-items:center; color:var(--paper); padding:24px; text-align:center;
             font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:4px;
             text-transform:uppercase; }
@@ -290,6 +299,7 @@
         <div class="bleed" id="bleed-r"></div>
         <img id="wall" src="IMG_1148.webp" alt="">
         <div id="scrim"></div>
+        <div id="tv-bg" aria-hidden="true"><canvas width="64" height="36"></canvas></div>
         <video id="tv" playsinline preload="none" aria-label="Live visuals from TouchDesigner"></video>
         <div id="tv-slate" role="status"><span id="tv-slate-text">Visuals off air</span></div>
 
@@ -872,6 +882,15 @@ setInterval(() => {
     if (tvStuck >= 3) retryTv();
 }, 4000);
 
+/* the backdrop behind a fitted picture is the live picture itself, tiny and
+   heavily blurred, so it moves with the visuals. 64×36 at ~15fps costs nothing. */
+const tvBg = document.querySelector('#tv-bg canvas');
+const tvBgCtx = tvBg.getContext('2d');
+setInterval(() => {
+    if (currentMode !== 'video' || !tvBg.offsetParent || tv.readyState < 2) return;
+    try { tvBgCtx.drawImage(tv, 0, 0, tvBg.width, tvBg.height); } catch {}
+}, 66);
+
 function enterVideo() {
     radioWasOn = playing;
     if (playing) togglePlay();                // radio off: the stream has its own sound
@@ -901,14 +920,20 @@ function toggleFullscreen() {
 document.getElementById('tv-full').addEventListener('click', toggleFullscreen);
 tv.addEventListener('dblclick', toggleFullscreen);
 
-/* TV mode: chrome and cursor sleep after 3s without input */
-function pokeTvIdle() {
+/* TV mode: chrome and cursor sleep after 3s without input. The tap or key that
+   wakes them does only that: it never presses a button nobody could see. */
+let tvWaking = false;
+function pokeTvIdle(e) {
+    if (e && e.type !== 'pointermove') tvWaking = document.body.classList.contains('tv-idle');
     document.body.classList.remove('tv-idle');
     clearTimeout(tvIdle);
     if (currentMode === 'video') tvIdle = setTimeout(() => document.body.classList.add('tv-idle'), 3000);
 }
 ['pointermove', 'pointerdown', 'keydown'].forEach(e =>
     document.addEventListener(e, pokeTvIdle, { passive: true }));
+document.addEventListener('click', e => {
+    if (tvWaking && e.target.closest('.back, #modes')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 
 /* the dot on the Video tab: is anything being broadcast right now? */
 async function probeTv() {
