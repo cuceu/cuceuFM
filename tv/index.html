@@ -82,7 +82,7 @@
         #brand span { font-family:var(--disp); font-weight:900; line-height:1; color:var(--paper);
             font-size:calc(var(--w) * .138); margin-left:calc(var(--w) * -.035); margin-bottom:2%;
             text-shadow:0 1px 6px rgba(0,0,0,.55); }
-        body:not(.muted) #brand { --w:108px; top:14px; left:16px; transform:translate(0, 0); }
+        body:not(.intro) #brand { --w:108px; top:14px; left:16px; transform:translate(0, 0); }
         body.idle { cursor:none; }
         body.idle .chrome { opacity:0; pointer-events:none; }
 
@@ -91,12 +91,12 @@
             background:var(--accent); color:var(--paper); border:none; cursor:pointer;
             padding:12px 22px; font-family:var(--mono); font-size:11px; font-weight:700;
             letter-spacing:3px; text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35); }
-        body:not(.muted) #unmute, body:not(.playing) #unmute { display:none; }
+        body:not(.intro) #unmute, body:not(.playing) #unmute { display:none; }
 
         @media (prefers-reduced-motion: reduce) { #brand { transition:none; } }
     </style>
 </head>
-<body class="muted">
+<body class="intro">
     <main>
         <canvas id="bg" width="64" height="36" aria-hidden="true"></canvas>
         <video id="tv" playsinline muted autoplay aria-label="cuceu.fm live visuals"></video>
@@ -107,7 +107,7 @@
 
         <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.tv</span></a>
 
-        <a class="chrome chip" id="home" href="/" target="_top">← Back</a>
+        <a class="chrome chip" id="home" href="/">← Back</a>
 
         <div class="chrome" id="controls">
             <button class="chip" id="view"></button>
@@ -221,7 +221,7 @@ function syncSound() {
 }
 function setMuted(m) {
     tv.muted = m;
-    body.classList.toggle('muted', m);
+    if (!m) body.classList.remove('intro');   // the opening is over; muting later only mutes
     syncSound();
     if (!m) play();
 }
@@ -309,13 +309,19 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && body.classList.contains('playing')) keepAwake(); });
 
-/* chrome and cursor sleep after 3s without input */
-function poke() {
+/* chrome and cursor sleep after 3s without input. The tap or key that wakes
+   them does only that: it never presses a control nobody could see. */
+let waking = false;
+function poke(e) {
+    if (e && e.type !== 'pointermove') waking = body.classList.contains('idle');
     body.classList.remove('idle');
     clearTimeout(idleT);
     idleT = setTimeout(() => body.classList.add('idle'), 3000);
 }
 ['pointermove', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, poke, { passive: true }));
+document.addEventListener('click', e => {
+    if (waking && e.target.closest('.chrome')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 
 poke();
 start();
