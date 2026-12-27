@@ -142,6 +142,7 @@ const CuceuTransitions = (() => {
         window.addEventListener('pageshow', e => {
             if (e.persisted) {
                 document.body.classList.remove('is-exiting');
+                CuceuTheme.apply();   // it may have been switched on another page
             }
         });
     }

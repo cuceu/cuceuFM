@@ -44,7 +44,7 @@
 
         /* ── GENIE CONTAINER ─────────────────────────────── */
         #app-container {
-            width: 100vw; height: 100vh;
+            width: 100vw; height: 100dvh;
             display: flex; flex-direction: column;
             background-color: transparent;
             transform-origin: 40% 100%;
@@ -157,10 +157,15 @@
         .td-node:hover { border-color: #999; }
         .td-node:active { transform: scale(0.98); }
 
-        #project-node  { width: 270px; left: calc(50vw - 280px); top: calc(50vh - 220px); }
-        #download-node { width: 140px; left: calc(50vw + 70px);  top: calc(50vh - 120px); }
-        #project-node-2  { width: 270px; left: calc(50vw - 150px); top: calc(50vh + 60px); }
-        #download-node-2 { width: 140px; left: calc(50vw + 200px); top: calc(50vh + 140px); }
+        /* Positions are relative to each other; fitView() centres the whole
+           network in the editor. --x2/--y2 place project 2: beside project 1,
+           or under it when .stacked. */
+        #network-canvas { --project:270px; --download:140px; --gap:70px; --drop:36px; --x2:560px; --y2:0px; }
+        #network-canvas.stacked { --x2:0px; --y2:240px; }
+        #project-node    { width: var(--project);  left: 0; top: 0; }
+        #download-node   { width: var(--download); left: calc(var(--project) + var(--gap)); top: var(--drop); }
+        #project-node-2  { width: var(--project);  left: var(--x2); top: var(--y2); }
+        #download-node-2 { width: var(--download); left: calc(var(--x2) + var(--project) + var(--gap)); top: calc(var(--y2) + var(--drop)); }
 
         .node-header-top  { background: #7b4b8a; color: #fff; padding: 3px 6px; font-size: 11px; font-weight: 600; display: flex; justify-content: space-between; overflow: hidden; white-space: nowrap; }
         .node-header-comp { background: #555;     color: #fff; padding: 3px 6px; font-size: 10px; font-weight: 600; display: flex; justify-content: space-between; overflow: hidden; white-space: nowrap; }
@@ -214,25 +219,34 @@
         }
         .video-modal.active { opacity: 1; pointer-events: auto; }
         .video-container { position: relative; height: 92vh; aspect-ratio: 9/16; width: auto; max-width: 95vw; }
+        .video-container iframe { width: 100%; height: 100%; border: none; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
         .close-hint { position: absolute; top: -30px; width: 100%; text-align: center; color: #aaa; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
         a { text-decoration: none; color: inherit; }
 
         /* ── MOBILE ──────────────────────────────────────── */
         @media (max-width: 768px) {
-            #app-container { height: 100dvh; }
             .brand-header { margin-top: 8px; padding: 14px 16px 10px; }
             .cuceu-header-img { height: clamp(3rem, 10vw, 5rem); }
             .td-text { font-size: clamp(1.2rem, 4vw, 2.5rem); margin-left: -12px; }
             .td-window { margin: 0 10px 10px; }
-            /* Editor-relative layout: both projects fit on a phone, no panning needed */
-            #project-node    { left: 12px;  top: 20px;  width: 205px; }
-            #download-node   { left: 234px; top: 66px;  width: 116px; }
-            #project-node-2  { left: 12px;  top: 232px; width: 205px; }
-            #download-node-2 { left: 234px; top: 278px; width: 116px; }
+        }
+        /* Phones, either way up: smaller nodes, both projects in view, no panning needed */
+        @media (max-width: 768px), (max-height: 500px) {
+            #network-canvas { --project:205px; --download:116px; --gap:17px; --drop:46px; --x2:372px; }
+            #network-canvas.stacked { --x2:0px; --y2:212px; }
             #project-node .node-viewer, #project-node-2 .node-viewer { height: 105px; }
             #download-node .node-viewer, #download-node-2 .node-viewer { height: 64px; }
             /* The pan/zoom pad covered a node on small screens — drop it (touch-drag still pans) */
             .nav-controls { display: none; }
+        }
+        /* Phones held sideways: the logo moves into the header row, so the projects get the height */
+        @media (max-height: 500px) {
+            .cuceu-nav { padding: 8px 16px; }
+            .brand-header { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 49px; margin: 0; padding: 0; justify-content: center; }
+            .logo-group { margin-top: 0; }
+            .cuceu-header-img { height: 30px; }
+            .td-text { font-size: 1rem; margin: 0 0 2px 2px; }
+            .td-window { margin: 8px 10px 10px; }
         }
     </style>
 </head>
@@ -352,18 +366,12 @@
         <div class="video-modal" id="video-overlay">
             <div class="video-container">
                 <div class="close-hint">Click anywhere outside to close</div>
-                <iframe id="vimeo-iframe" src="" style="width:100%;height:100%;border:none;box-shadow:0 10px 30px rgba(0,0,0,0.8);border-radius:4px" allow="autoplay;fullscreen;picture-in-picture" allowfullscreen></iframe>
             </div>
         </div>
     </div>
 
     <script src="../shared.js"></script>
     <script>
-        // Redirect to wrapper if loaded directly
-        if (window === window.parent) {
-            window.location.replace('/?path=' + window.location.pathname);
-        }
-
         // ── INIT ─────────────────────────────────────────────────────
         document.addEventListener('DOMContentLoaded', () => {
             CuceuTheme.bindToggle(document.getElementById('theme-toggle-btn'));
@@ -401,17 +409,22 @@
         // ── VIDEO MODAL ──────────────────────────────────────────────
         const videoNodes = document.querySelectorAll('.video-node');
         const overlay    = document.getElementById('video-overlay');
-        const iframe     = document.getElementById('vimeo-iframe');
+        let player = null;   // only exists while open: an emptied iframe would leave a step for Back to replay, unseen
 
         videoNodes.forEach(node => {
             node.addEventListener('click', () => {
-                iframe.src = node.getAttribute('data-video-src');
+                player = document.createElement('iframe');
+                player.allow = 'autoplay;fullscreen;picture-in-picture';
+                player.allowFullscreen = true;
+                player.src = node.dataset.videoSrc;
+                overlay.querySelector('.video-container').append(player);
                 overlay.classList.add('active');
             });
         });
         overlay.addEventListener('click', e => {
             if (e.target.closest('.video-container')) return;
-            overlay.classList.remove('active'); iframe.src = '';
+            overlay.classList.remove('active');
+            player?.remove(); player = null;
         });
 
         // ── NETWORK PAN / ZOOM ───────────────────────────────────────
@@ -464,18 +477,48 @@
         // ── WIRES ────────────────────────────────────────────────────
         function drawWires() {
             [
-                { out:'project-node',   in:'download-node',   path:'wire-path-1', droop:40, stiff:70 },
-                { out:'project-node-2', in:'download-node-2', path:'wire-path-2', droop:10, stiff:40 }
+                { out:'project-node',   in:'download-node',   path:'wire-path-1', droop:40 },
+                { out:'project-node-2', in:'download-node-2', path:'wire-path-2', droop:10 }
             ].forEach(c => {
                 const outN = document.getElementById(c.out);
                 const inN  = document.getElementById(c.in);
                 const wire = document.getElementById(c.path);
                 const sx = outN.offsetLeft + outN.offsetWidth, sy = outN.offsetTop + outN.offsetHeight / 2;
                 const ex = inN.offsetLeft,                     ey = inN.offsetTop  + inN.offsetHeight  / 2;
-                wire.setAttribute('d', `M ${sx} ${sy} C ${sx+c.stiff} ${sy+c.droop}, ${ex-c.stiff} ${ey+c.droop}, ${ex} ${ey}`);
+                // sized to the gap, so a short wire doesn't tangle
+                const stiff = (ex - sx) / 2, droop = Math.min(c.droop, stiff);
+                wire.setAttribute('d', `M ${sx} ${sy} C ${sx+stiff} ${sy+droop}, ${ex-stiff} ${ey+droop}, ${ex} ${ey}`);
             });
         }
-        drawWires(); window.addEventListener('resize', drawWires);
+
+        // ── FIT ──────────────────────────────────────────────────────
+        // Both projects are always in view: side by side or stacked, whichever
+        // shows them bigger, shrunk only if they don't fit, and kept clear of
+        // the pan/zoom pad. Runs on load and whenever the editor changes size.
+        const pad = document.querySelector('.nav-controls');
+        function measureFit(stacked) {
+            canvas.classList.toggle('stacked', stacked);
+            const nodes = [...canvas.querySelectorAll('.td-node')];
+            const w = Math.max(...nodes.map(n => n.offsetLeft + n.offsetWidth));
+            const h = Math.max(...nodes.map(n => n.offsetTop + n.offsetHeight));
+            const W = editor.clientWidth, H = editor.clientHeight;
+            const m = Math.min(24, W * .03, H * .06);   // breathing room at the edges
+            const place = room => {
+                const s = Math.min(1, (room - 2*m) / w, (H - 2*m) / h);
+                return { stacked, s, x: Math.min((W - w*s) / 2, room - m - w*s), y: (H - h*s) / 2 };
+            };
+            const view = place(W);
+            const underPad = pad.offsetWidth && view.x + w*view.s > pad.offsetLeft - m && view.y + h*view.s > pad.offsetTop - m;
+            return underPad ? place(pad.offsetLeft) : view;
+        }
+        function fitView() {
+            const row = measureFit(false), stack = measureFit(true);
+            const best = stack.s > row.s ? stack : row;
+            canvas.classList.toggle('stacked', best.stacked);
+            panX = best.x; panY = best.y; scale = best.s;
+            updateTransform();
+        }
+        new ResizeObserver(fitView).observe(editor);
     </script>
 </body>
 </html>

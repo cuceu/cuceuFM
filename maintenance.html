@@ -7,11 +7,14 @@
         /* ── OWNER GATE ──────────────────────────────────────
            GitHub Pages can't do real auth, so this is a doorman, not a lock:
            it keeps visitors here while the owner, once logged in on this
-           browser, goes straight through to the real site (site.html).
+           browser, goes straight through to the real home page.
+           To close the site: rename index.html to home.html, then this file
+           to index.html. To reopen it, rename them back.
            The salt + PBKDF2-SHA256 hash below are written by the password
            one-liner; an empty hash means no password has been set. */
         const OWNER = { salt: 'f7f81c34f74374a266518c4fcea5cff9', hash: '31b444c5039f322f235bb1112d61ca2b4fa9bf713f3325adc897958ca54631f4', iter: 250000 };
         const OWNER_KEY = 'cuceu-owner';
+        const REAL_HOME = location.pathname === '/maintenance.html' ? '/' : '/home.html';
         (() => {
             const q = new URLSearchParams(location.search);
             if (q.has('logout')) {
@@ -24,9 +27,7 @@
             if (!owner) return;
             // Hide this page for the instant before the hop lands.
             document.documentElement.classList.add('owner-pass');
-            // Already inside the router (td "← Home", bin close): just show home.
-            if (window !== window.top) { location.replace('/home.html'); return; }
-            location.replace('/site.html?path=' + encodeURIComponent(q.get('path') || '/'));
+            location.replace(REAL_HOME);
         })();
     </script>
     <title>cuceu — under maintenance</title>
@@ -323,8 +324,7 @@
         catch { return say('Browser storage is blocked', true); }
 
         say('Access granted');
-        const path = new URLSearchParams(location.search).get('path') || '/';
-        location.replace('/site.html?path=' + encodeURIComponent(path));
+        location.replace(REAL_HOME);
     });
 </script>
 </body>
