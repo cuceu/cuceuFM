@@ -166,13 +166,14 @@
         .history-item:last-child { border-bottom:none; }
         .history-num { color:var(--accent); font-weight:700; flex-shrink:0; }
 
-        /* ── DVD MODE — loose art bounces on the wall ── */
-        #dvd-art { position:absolute; z-index:2; left:0; top:0; width:clamp(110px, 15vw, 190px);
-            aspect-ratio:1; object-fit:cover; border:2px solid var(--ink);
-            box-shadow:3px 4px 0 rgba(0,0,0,.16); background:var(--paper);
+        /* ── DVD MODE — the cover bounces round the wall, and off everything on it ── */
+        /* no frame: just the picture and its shadow. Off air it's the bare logo. */
+        #dvd-art { position:absolute; z-index:2; left:0; top:0; width:clamp(120px, 14vw, 190px);
+            filter:drop-shadow(0 6px 8px rgba(0,0,0,.32));
             opacity:0; transition:opacity .5s ease; pointer-events:none; will-change:transform; }
-        #dvd-art.fallback { object-fit:contain; padding:12px; }
-        body[data-active-mode="dvd"] #dvd-art { opacity:1; }
+        /* sized by height too, so it still fits under the words in a short window */
+        #dvd-art.cover { width:clamp(88px, min(9.6vw, 13.2vh), 132px); aspect-ratio:1; object-fit:cover; }
+        body[data-active-mode="dvd"] #dvd-art.ready { opacity:1; }
 
         /* ── MODE SWITCH — quiet, bottom-right ───────── */
         #modes { position:absolute; bottom:12px; right:16px; z-index:5;
@@ -571,7 +572,7 @@ async function fetchArtwork() {
         const u = (await fetch(`${STREAM_BASE}/artwork.txt?t=` + Date.now()).then(r => r.text())).trim();
         currentArtUrl = (u && u.startsWith('http')) ? u : '';
     } catch (_) { currentArtUrl = ''; }
-    if (currentMode === 'dvd') dvdArt.src = currentArtUrl || 'cuceugrta.png';
+    if (currentMode === 'dvd') setDvdArt();
 }
 
 async function fetchSongData() {
@@ -743,7 +744,7 @@ document.getElementById('vz-reset').addEventListener('click', () => {
 const dvdArt = document.getElementById('dvd-art');
 const modeBtns = document.querySelectorAll('.mode-btn');
 let currentMode = 'clean';
-let dvdAnimId = null, bx = 0, by = 0, vx = 0, vy = 0, lastT = 0;
+let dvdAnimId = null, dvdStopT = null, lastT = 0;
 
 function setMode(mode) {
     if (mode === currentMode) return;
@@ -758,33 +759,164 @@ function setMode(mode) {
 }
 modeBtns.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
-function startBounce() {
-    dvdArt.src = currentArtUrl || 'cuceugrta.png';
-    dvdArt.classList.toggle('fallback', !currentArtUrl);
-    const st = stage.getBoundingClientRect();
-    bx = st.width / 2 - dvdArt.offsetWidth / 2;
-    by = st.height / 2 - dvdArt.offsetHeight / 2;
-    const speed = (window.innerWidth < 600 ? 110 : 155) / Math.SQRT2;
-    vx = (Math.random() < .5 ? -1 : 1) * speed;
-    vy = (Math.random() < .5 ? -1 : 1) * speed;
-    lastT = performance.now();
-    cancelAnimationFrame(dvdAnimId);
-    dvdAnimId = requestAnimationFrame(dvdFrame);
+/* ── DVD — the song's cover bounces round the wall, and off everything on it ── */
+const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
+// what it must never slide behind
+const WORDS = '.mark, #live, #play-btn, #vol, #recent-toggle, #recent-panel';
+const SOLID = `${WORDS}, .back, #clock, #modes, body.viz-open #viz-panel`;
+const art = { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 };
+const pace = () => window.innerWidth < 600 ? 110 : 155;      // px a second
+const lastBump = new WeakMap();
+let solids = [], solidsAt = 0, artWanted = '';
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+/* The cover, or the bare logo when there isn't one. It's loaded before it's
+   shown, so a new track never flashes a half-drawn picture. */
+function setDvdArt(cover = currentArtUrl, cors = true) {
+    const url = cover || 'cuceugrta.png', img = new Image();
+    artWanted = url;
+    if (cover && cors) img.crossOrigin = 'anonymous';    // so withoutFrame() may read it
+    img.onload = () => {
+        if (artWanted !== url) return;                   // another track came in meanwhile
+        let src = url;
+        if (cover && cors) try { src = withoutFrame(img) || url; } catch { /* unreadable: use it as it is */ }
+        dvdArt.src = src;
+        dvdArt.classList.toggle('cover', !!cover);
+    };
+    img.onerror = () => {
+        if (artWanted !== url || !cover) return;
+        if (cors) setDvdArt(cover, false); else setDvdArt('');
+    };
+    img.src = url;
 }
+
+/* Some covers have a plain border in the file itself. Find it on a small copy
+   and cut it off. Returns null when there isn't one. */
+function withoutFrame(img) {
+    const n = 64, small = Object.assign(document.createElement('canvas'), { width: n, height: n });
+    const g = small.getContext('2d');
+    g.drawImage(img, 0, 0, n, n);
+    const px = g.getImageData(0, 0, n, n).data;
+    const plain = (x, y) => {
+        const i = (y * n + x) * 4;
+        return Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) < 48;
+    };
+    // how many lines in from a side are all the corner's colour, 12% at most
+    const depth = at => {
+        let d = 0;
+        while (d < 8 && [...Array(n).keys()].every(k => plain(...at(d, k)))) d++;
+        return d;
+    };
+    const top = depth((d, k) => [k, d]), bottom = depth((d, k) => [k, n - 1 - d]);
+    const left = depth((d, k) => [d, k]), right = depth((d, k) => [n - 1 - d, k]);
+    if (!top || !bottom || !left || !right) return null;     // a frame goes all the way round
+    const W = img.naturalWidth / n, H = img.naturalHeight / n;
+    const w = (n - left - right - 2) * W, h = (n - top - bottom - 2) * H;   // one more line, for soft edges
+    const out = Object.assign(document.createElement('canvas'), { width: 300, height: Math.round(300 * h / w) });
+    out.getContext('2d').drawImage(img, (left + 1) * W, (top + 1) * H, w, h, 0, 0, out.width, out.height);
+    return out.toDataURL('image/jpeg', .9);
+}
+
+/* What's solid right now. Read a few times a second, because panels open, the
+   volume unfolds and the words change. */
+function readWall(now) {
+    solidsAt = now;
+    art.w = dvdArt.offsetWidth; art.h = dvdArt.offsetHeight;
+    const st = stage.getBoundingClientRect(), slack = pace() / 5;   // any tighter and it buzzes instead of bouncing
+    const needW = art.w + slack, needH = art.h + slack;
+    solids = [...stage.querySelectorAll(SOLID)]
+        .map(el => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width && r.height > 4)
+        .map(({ el, r }) => ({ el, x: r.left - st.left, y: r.top - st.top, w: r.width, h: r.height }));
+    // close the gaps that are too tight: between the stacked words, then at the edges
+    const words = solids.filter(s => s.el.matches(WORDS));
+    for (const up of words) for (const s of words) {
+        const y = up.y + up.h, h = s.y - y, x = Math.max(up.x, s.x), w = Math.min(up.x + up.w, s.x + s.w) - x;
+        if (w > 0 && h > 0 && h < needH) solids.push({ el: s.el, x, y, w, h });
+    }
+    for (const s of solids) {
+        if (s.y < needH) { s.h += s.y; s.y = 0; }
+        if (st.height - s.y - s.h < needH) s.h = st.height - s.y;
+        if (s.x < needW) { s.w += s.x; s.x = 0; }
+        if (st.width - s.x - s.w < needW) s.w = st.width - s.x;
+    }
+}
+
+/* start in the emptiest spot near the middle */
+function placeArt() {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    let best = -Infinity;
+    for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
+        const x = (W - art.w) * i / 12, y = (H - art.h) * j / 12;
+        const room = Math.min(90, ...solids.map(s => Math.max(s.x - x - art.w, x - s.x - s.w, s.y - y - art.h, y - s.y - s.h)));
+        const score = room - Math.hypot(x + art.w / 2 - W / 2, y + art.h / 2 - H / 2) / 12;
+        if (score > best) { best = score; art.x = x; art.y = y; }
+    }
+    // roughly 45°, never quite the same, so it doesn't settle into a loop
+    const speed = pace(), angle = (38 + Math.random() * 14) * Math.PI / 180;
+    art.vx = Math.cos(angle) * (Math.random() < .5 ? -speed : speed);
+    art.vy = Math.sin(angle) * (Math.random() < .5 ? -speed : speed);
+    dvdArt.classList.add('ready');
+}
+
+/* something opened on top of it: turn towards the nearest way out */
+function headOut(s) {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const [way] = [
+        { d: art.x + art.w - s.x, v: 'vx', to: -1, ok: s.x >= art.w },
+        { d: s.x + s.w - art.x, v: 'vx', to: 1, ok: s.x + s.w + art.w <= W },
+        { d: art.y + art.h - s.y, v: 'vy', to: -1, ok: s.y >= art.h },
+        { d: s.y + s.h - art.y, v: 'vy', to: 1, ok: s.y + s.h + art.h <= H },
+    ].filter(o => o.ok).sort((a, b) => a.d - b.d);
+    if (way) art[way.v] = way.to * Math.abs(art[way.v]);
+}
+
+/* whatever it hits gives a little, so the wall feels solid */
+function bump(el, axis, dir, now) {
+    if (now - (lastBump.get(el) || -1e9) < 400) return;
+    lastBump.set(el, now);
+    const to = axis === 'x' ? `${dir * 4}px 0` : `0 ${dir * 4}px`;
+    el.animate([{ translate: '0 0' }, { translate: to, offset: .35 }, { translate: '0 0' }],
+        { duration: 320, easing: 'cubic-bezier(.4,0,.2,1)' });
+}
+
 function dvdFrame(now) {
-    if (currentMode !== 'dvd') return;
+    dvdAnimId = requestAnimationFrame(dvdFrame);
     const dt = Math.min((now - lastT) / 1000, .05); lastT = now;
-    const sw = stage.clientWidth, sh = stage.clientHeight;
-    const aw = dvdArt.offsetWidth, ah = dvdArt.offsetHeight;
-    bx += vx * dt; by += vy * dt;
-    if (bx <= 0)       { bx = 0;       vx =  Math.abs(vx); }
-    if (bx + aw >= sw) { bx = sw - aw; vx = -Math.abs(vx); }
-    if (by <= 0)       { by = 0;       vy =  Math.abs(vy); }
-    if (by + ah >= sh) { by = sh - ah; vy = -Math.abs(vy); }
-    dvdArt.style.transform = `translate(${bx}px, ${by}px)`;
+    if (now - solidsAt > 200) readWall(now);
+    if (!art.w || !(vizOn || wall.complete)) return;     // the picture or the wall is still loading
+    if (!art.vx || (CALM.matches && solids.some(s => overlap(art, s)))) placeArt();
+    if (!CALM.matches) {
+        // anything that opens on top of it is ignored while it hurries out
+        const onTop = solids.find(s => overlap(art, s)), ahead = solids.filter(s => !overlap(art, s));
+        const hurry = onTop ? 2.5 : 1;
+        if (onTop) headOut(onTop);
+        for (const [p, size, v, room] of [['x', 'w', 'vx', stage.clientWidth], ['y', 'h', 'vy', stage.clientHeight]]) {
+            art[p] += art[v] * dt * hurry;
+            if (art[p] <= 0) { art[p] = 0; art[v] = Math.abs(art[v]); }
+            else if (art[p] >= room - art[size]) { art[p] = room - art[size]; art[v] = -Math.abs(art[v]); }
+            const s = ahead.find(s => overlap(art, s));
+            if (!s) continue;
+            const dir = Math.sign(art[v]);
+            art[p] = dir > 0 ? s[p] - art[size] : s[p] + s[size];
+            art[v] *= -1;
+            bump(s.el, p, dir, now);
+        }
+    }
+    dvdArt.style.transform = `translate(${art.x}px, ${art.y}px)`;
+}
+
+function startBounce() {
+    setDvdArt();
+    clearTimeout(dvdStopT); cancelAnimationFrame(dvdAnimId);
+    lastT = performance.now(); solidsAt = 0;
     dvdAnimId = requestAnimationFrame(dvdFrame);
 }
-function stopBounce() { cancelAnimationFrame(dvdAnimId); dvdAnimId = null; }
+/* it keeps drifting while it fades out */
+function stopBounce() {
+    clearTimeout(dvdStopT);
+    dvdStopT = setTimeout(() => cancelAnimationFrame(dvdAnimId), 500);
+}
 
 /* ── VIDEO MODE — the TouchDesigner stream, picture and sound ───
    OBS on the Mac publishes to MediaMTX, which serves HLS. The stream
@@ -954,7 +1086,7 @@ document.addEventListener('visibilitychange', () => {
         fetchSongData();
         clearInterval(fetchInterval);
         fetchInterval = setInterval(fetchSongData, 4000);
-        if (currentMode === 'dvd') { lastT = performance.now(); dvdAnimId = requestAnimationFrame(dvdFrame); }
+        if (currentMode === 'dvd') { cancelAnimationFrame(dvdAnimId); lastT = performance.now(); dvdAnimId = requestAnimationFrame(dvdFrame); }
     } else {
         clearInterval(fetchInterval);
         cancelAnimationFrame(dvdAnimId);
