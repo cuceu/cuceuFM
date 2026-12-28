@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <style>@view-transition{navigation:auto}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/shared.js?v=2"></script>
     <title>cuceu</title>
     <meta name="description" content="CUCEU — Music, Visuals, Creative Studio. Live radio, TouchDesigner visuals, and creative experiments.">
     <meta property="og:title" content="CUCEU">
@@ -10,279 +12,257 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://cuceu.co.uk">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2285%22 font-weight=%22900%22 font-family=%22Helvetica, Arial, sans-serif%22>C</text></svg>">
+    <!-- hold the first paint until the wall is built, so a logo can glide back into it -->
+    <link rel="expect" href="#built" blocking="render">
+    <link rel="preload" as="image" href="/cuceugrta.webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared.css?v=2">
     <style>
-        :root {
-            --bg:#000; --ink:#f2f0eb; --dim:#6b6b6b; --line:#262626; --acid:#ff4d00;
-            --mono:'Space Mono', ui-monospace, monospace;
-            --disp:'Archivo', system-ui, sans-serif;
-        }
-        body:not(.dark-mode) { --bg:#f4f2ec; --ink:#14110d; --dim:#8a857a; --line:#d8d4ca; --acid:#f23c00; }
-
-        * { box-sizing:border-box; margin:0; }
-        html, body { height:100dvh; overflow:hidden; }
-        body { background:var(--bg); color:var(--ink); font-family:var(--disp);
-            display:flex; flex-direction:column; transition:background 0.4s ease, color 0.4s ease; }
+        body { display:flex; flex-direction:column; }
 
         /* ── HEADER ──────────────────────────────────── */
-        .head { flex-shrink:0; display:flex; align-items:center; justify-content:space-between;
-            padding:14px 24px; border-bottom:1px solid var(--line); z-index:30; background:var(--bg); }
-        .station-id { display:flex; align-items:center; gap:9px; }
-        .wordmark { font-family:var(--disp); font-size:18px; font-weight:800; letter-spacing:-0.6px; color:var(--ink); line-height:1; }
-        .head-live-dot { width:7px; height:7px; background:var(--acid); display:none; animation:blink 1s steps(2) infinite alternate; }
-        .head-live-dot.visible { display:block; }
-        .clock { display:flex; align-items:center; gap:16px; }
-        .clock .cuceu-clock-text { font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:1px; color:var(--dim); white-space:nowrap; }
-        .tog { width:28px; height:28px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.2s, color 0.2s; }
-        .tog:hover { background:var(--ink); color:var(--bg); }
-        .tog svg { width:15px; height:15px; }
-        .tog .icon-sun { display:none; } body.dark-mode .tog .icon-sun { display:block; } body.dark-mode .tog .icon-moon { display:none; }
+        .wordmark { display:flex; align-items:center; gap:9px; margin:0;
+            font:800 var(--xl)/1 var(--disp); letter-spacing:-.6px; }
 
-        /* ── NOW PLAYING BANNER (raw drop-bar) ───────── */
-        #now-playing-banner { flex-shrink:0; overflow:hidden; max-height:0; background:var(--bg);
-            border-bottom:0 solid var(--line); z-index:25;
-            transition:max-height 0.45s var(--mono, ease), border-bottom-width 0.45s; }
-        #now-playing-banner.visible { max-height:58px; border-bottom:1px solid var(--line); }
-        .banner-inner { display:flex; align-items:center; gap:14px; height:58px; padding:0 24px; }
-        .banner-live-dot { width:9px; height:9px; flex-shrink:0; background:var(--acid); animation:blink 1s steps(2) infinite alternate; }
-        @keyframes blink { from{opacity:1} to{opacity:0.35} }
-        #banner-art { width:38px; height:38px; object-fit:cover; flex-shrink:0; border:1px solid var(--line); opacity:0; transition:opacity 0.35s ease; }
-        #banner-art.has-art { opacity:1; }
-        .banner-info { flex:1; min-width:0; display:flex; align-items:baseline; gap:12px; }
-        .banner-label { font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--acid); flex-shrink:0; }
-        #banner-track { font-family:var(--mono); font-size:13px; font-weight:700; text-transform:uppercase; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .banner-btn { flex-shrink:0; background:var(--acid); color:#000; font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; text-decoration:none; padding:9px 18px; }
-        .banner-btn:hover { filter:brightness(1.1); }
+        /* anything that comes and goes with the station fades, and keeps its
+           place while it's gone */
+        .fades { opacity:0; visibility:hidden;
+            transition:opacity var(--medium) var(--ease), visibility var(--medium); }
+        .fades.shown { opacity:1; visibility:visible; }
 
-        /* ── MARQUEE STAGE ───────────────────────────── */
-        .main-content { flex:1; position:relative; overflow:hidden; min-height:0; }
-        #logo-wrapper { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; gap:0.4vw; overflow:hidden; pointer-events:none; }
-        .marquee-track { display:flex; flex-wrap:nowrap; width:max-content; will-change:transform; }
-        .track-right { transform:translateX(-50%); }
-        img.cuceu-img { height:clamp(3rem, 4.6vw, 6rem); width:auto; margin-right:1.4vw; flex-shrink:0; user-select:none; -webkit-user-drag:none; }
-        .marquee-track:nth-child(even) img.cuceu-img { transform:rotate(180deg); }
-        body:not(.dark-mode) img.cuceu-img { filter:none; }
+        /* ── NOW PLAYING ─────────────────────────────── */
+        /* opens by growing its one grid row, so the wall below glides with it */
+        #now { flex-shrink:0; display:grid; grid-template-rows:0fr; visibility:hidden;
+            transition:grid-template-rows var(--medium) var(--ease), visibility var(--medium); }
+        #now.open { grid-template-rows:1fr; visibility:visible; }
+        .now-clip { min-height:0; overflow:hidden; }
+        .now-row { display:flex; align-items:center; gap:14px; height:calc(var(--chip) + 20px);
+            padding:0 var(--edge); border-bottom:1px solid var(--line); }
+        #song { flex:1; min-width:0; display:flex; align-items:center; gap:14px; }
+        #song img { width:38px; height:38px; flex-shrink:0; object-fit:cover; }
+        #song p { margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+            font:700 var(--md)/1.4 var(--mono); text-transform:uppercase; }
 
-        /* ── DOCK (raw bottom nav) ───────────────────── */
-        .dock { flex-shrink:0; display:flex; align-items:stretch; border-top:1px solid var(--line); background:var(--bg); z-index:30; }
-        .dock-app { flex:1; position:relative; text-decoration:none; border-right:1px solid var(--line);
-            display:flex; align-items:center; justify-content:center; gap:10px; min-height:56px; padding:0 12px;
-            font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
-            color:var(--dim); transition:background 0.2s, color 0.2s; }
-        .dock-app:last-child { border-right:none; }
-        .dock-app:hover { background:var(--ink); color:var(--bg); }
-        .dock-app svg { width:16px; height:16px; flex-shrink:0; }
-        .dock-app.is-fm, .dock-app.is-tv { color:var(--ink); }
-        .dock-app.is-fm:hover, .dock-app.is-tv:hover { background:var(--acid); color:#000; }
-        #tv-badge:not(.live) .recording-dot { display:none; }
-        .app-badge { display:none; align-items:center; gap:5px; font-size:9px; letter-spacing:1px; color:var(--acid); }
-        .app-badge.visible { display:inline-flex; }
-        .dock-app:hover .app-badge { color:#000; }
-        .recording-dot { width:6px; height:6px; background:var(--acid); }
-        .dock-app:hover .recording-dot { background:#000; }
-        .ext { font-size:10px; opacity:0.6; }
+        /* ── THE WALL ────────────────────────────────── */
+        main { flex:1; min-height:0; position:relative; overflow:hidden; }
+        /* rows are added in pairs, one above and one below, and centred: the ones
+           already on the wall never move */
+        #wall { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+            gap:.4vw; pointer-events:none; opacity:0; transition:opacity var(--medium) var(--ease); }
+        #wall.ready { opacity:1; }
+        .arrived #wall { transition:none; }     /* the page itself is already fading in */
+        .row { flex-shrink:0; display:flex; width:max-content; will-change:transform; }
+        .row img { height:clamp(3rem, 4.6vw, 6rem); width:auto; aspect-ratio:1200/322; flex-shrink:0;
+            margin-right:1.4vw; user-select:none; -webkit-user-drag:none; }
+        .row.flip img { transform:rotate(180deg); }
+        .row img.lent { view-transition-name:logo; }
 
-        @media (max-width:680px) {
-            .head { padding:11px 14px; }
-            .wordmark { font-size:17px; }
-            .banner-inner { padding:0 14px; gap:10px; }
-            .banner-label { display:none; }
-            .dock { flex-wrap:wrap; }
-            .dock-app { flex:1 1 50%; min-height:52px; font-size:10px; letter-spacing:1px; }
-            .dock-app:nth-child(2) { border-right:none; }
-            .dock-app:nth-child(1), .dock-app:nth-child(2) { border-bottom:1px solid var(--line); }
-            img.cuceu-img { height:2.3rem; margin-right:3.5vw; }
+        /* ── DOCK ────────────────────────────────────── */
+        /* the lines between the cells are the dock's own colour showing through */
+        .dock { flex-shrink:0; display:grid; grid-template-columns:repeat(4, 1fr); gap:1px;
+            border-top:1px solid var(--line); background:var(--line); }
+        .dock a { display:flex; align-items:center; justify-content:center; gap:10px; height:56px; min-width:0;
+            background:var(--bg); color:var(--ink); font:700 var(--sm)/1 var(--mono); letter-spacing:1px;
+            text-transform:uppercase; text-decoration:none; white-space:nowrap;
+            transition:background var(--quick) var(--ease), color var(--quick) var(--ease); }
+        .dock a:focus-visible { outline-offset:-4px; }
+        .dock svg { width:16px; height:16px; flex-shrink:0; }
+        @media (hover:hover) {
+            .dock a:hover { background:var(--ink); color:var(--bg); }
+            .dock a:hover .off { color:inherit; }
+        }
+        /* both states share one spot, so a change is a cross-fade and nothing shifts */
+        .state { display:grid; align-items:center; font-size:var(--xs); }
+        .state > * { grid-area:1 / 1; }
+        .state .live { display:flex; align-items:center; gap:6px; }
+        .state .off { color:var(--dim); transition:opacity var(--medium) var(--ease),
+            visibility var(--medium), color var(--quick) var(--ease); }
+
+        @media (max-width:760px) {
+            .row img { height:2.3rem; margin-right:3.5vw; }
+            .dock { grid-template-columns:1fr 1fr; }
+            .dock a { font-size:var(--xs); gap:9px; }
         }
     </style>
 </head>
 <body>
 
-    <div class="head">
-        <div class="station-id">
-            <span class="wordmark">cuceu</span>
-            <span class="head-live-dot" id="head-live-dot" title="On air"></span>
+    <header class="bar">
+        <h1 class="wordmark">cuceu <span class="fades" id="on-air" title="Live"><i class="dot on"></i></span></h1>
+        <div class="bar-right">
+            <span class="clock"></span>
+            <button class="chip icon" data-theme-toggle></button>
         </div>
-        <div class="clock">
-            <span class="cuceu-clock-text">FRI / 00.00.00</span>
-            <button class="tog" id="theme-toggle-btn" aria-label="Toggle Theme">
-                <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-            </button>
-        </div>
-    </div>
+    </header>
 
-    <div id="now-playing-banner">
-        <div class="banner-inner">
-            <span class="banner-live-dot"></span>
-            <img id="banner-art" alt="">
-            <div class="banner-info">
-                <span class="banner-label">Live Now</span>
-                <span id="banner-track">—</span>
+    <section id="now" aria-label="Live on the radio">
+        <div class="now-clip">
+            <div class="now-row">
+                <i class="dot on"></i>
+                <div class="fades shown" id="song"><img alt="" hidden><p></p></div>
+                <a class="chip go" href="/fm/">Listen</a>
             </div>
-            <a href="/fm/" class="banner-btn">Listen ↗</a>
         </div>
-    </div>
+    </section>
 
-    <div class="main-content">
-        <div id="logo-wrapper"></div>
-    </div>
+    <main><div id="wall" aria-hidden="true"></div></main>
 
-    <nav class="dock">
-        <a href="https://www.instagram.com/cuceuuu/" target="_blank" class="dock-app">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-            Instagram <span class="ext">↗</span>
+    <nav class="dock" aria-label="Pages">
+        <a href="/fm/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="9" width="20" height="12"></rect><path d="M6 9 17 3M14.5 13H18M14.5 17H18"></path><circle cx="8" cy="15" r="2.5"></circle></svg>
+            Radio
+            <span class="state" id="radio-state"><span class="fades live"><i class="dot on"></i>Live</span><span class="fades off">Off air</span></span>
         </a>
-        <a href="/td/" class="dock-app internal-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+        <a href="/tv/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14"></rect><path d="m8 2 4 5 4-5"></path></svg>
+            TV
+            <span class="state" id="tv-state"><span class="fades live"><i class="dot on"></i>Live</span><span class="fades off">Off air</span></span>
+        </a>
+        <a href="/td/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18"></rect><path d="M12 3v18M3 12h18"></path></svg>
             TouchDesigner
         </a>
-        <a href="/fm/" class="dock-app is-fm" id="fm-app">
-            Radio
-            <span class="app-badge" id="fm-badge"><span class="recording-dot" style="display:none;"></span><span id="fm-badge-text">Offline</span></span>
-        </a>
-        <a href="/tv/" class="dock-app is-tv" id="tv-app">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14"></rect><polyline points="8 2 12 7 16 2"></polyline></svg>
-            TV
-            <span class="app-badge visible" id="tv-badge"><span class="recording-dot"></span><span id="tv-badge-text">Offline</span></span>
+        <a href="https://www.instagram.com/cuceuuu/" target="_blank" rel="noopener">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+            Instagram <span aria-hidden="true">↗</span>
         </a>
     </nav>
 
-    <script src="shared.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            CuceuTheme.bindToggle(document.getElementById('theme-toggle-btn'));
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const MEDIUM = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--medium')) * 1000;
+const wait = ms => new Promise(done => setTimeout(done, ms));
 
-            // Build marquee rows (graffiti wall) — fill the whole stage, alternating direction
-            const wrap = document.getElementById('logo-wrapper');
-            const region = wrap.parentElement;
-            const PER_ROW = 16;
-            function makeRow(r) {
-                const track = document.createElement('div');
-                track.className = 'marquee-track ' + (r % 2 === 0 ? 'track-right' : 'track-left');
-                let html = '';
-                for (let i = 0; i < PER_ROW; i++) html += '<img class="cuceu-img" src="cuceugrta.png" alt="CUCEU">';
-                track.innerHTML = html;
-                wrap.appendChild(track);
-                return track;
-            }
-            let r = 0;
-            makeRow(r++);  // first row establishes the measurable row height
-            const gap = parseFloat(getComputedStyle(wrap).rowGap) || 0;
-            const rowH = wrap.firstElementChild.getBoundingClientRect().height + gap;
-            const target = region.getBoundingClientRect().height * 1.15;  // overfill, centre + clip
-            while (rowH > 0 && r * rowH < target) makeRow(r++);
+/* ── THE WALL — rows of the logo, edge to edge ──────────────── */
+const LOOP = 30000;         // ms for a row to come round again
+const STAGGER = 4500;       // how far each row is ahead of the one above it
+const stage = $('main'), wall = $('#wall');
+const rows = [];            // { el, anim, start } in the order they were hung
+let perRow = 16, above = 0, below = 0, speed = 0;
 
-            // Marquee animation with tape-deck spin-up
-            const marqueeAnimations = [];
-            const tracks = document.querySelectorAll('.marquee-track');
-            let isSpinningUp = true;
-            tracks.forEach((track, index) => {
-                const isRight = track.classList.contains('track-right');
-                const keyframes = isRight
-                    ? [{ transform: 'translateX(-50%)' }, { transform: 'translateX(0%)' }]
-                    : [{ transform: 'translateX(0%)' }, { transform: 'translateX(-50%)' }];
-                const anim = track.animate(keyframes, { duration: 30000, iterations: Infinity, easing: 'linear' });
-                anim.pause();
-                anim.currentTime = (index * 4500) % 30000;
-                marqueeAnimations.push(anim);
-            });
-            function setMarqueeState(state) {
-                if (isSpinningUp) return;
-                marqueeAnimations.forEach(a => state === 'running' ? a.play() : a.pause());
-            }
-            setTimeout(() => {
-                marqueeAnimations.forEach(a => { a.play(); a.playbackRate = 0; });
-                let start = null; const duration = 2500;
-                function step(ts) {
-                    if (!start) start = ts;
-                    const progress = Math.min((ts - start) / duration, 1);
-                    const easeIn = progress * progress * progress;
-                    marqueeAnimations.forEach(a => a.playbackRate = easeIn);
-                    if (progress < 1) requestAnimationFrame(step);
-                    else { marqueeAnimations.forEach(a => a.playbackRate = 1); isSpinningUp = false; }
-                }
-                requestAnimationFrame(step);
-            }, 1000);
-            document.addEventListener('visibilitychange', () =>
-                setMarqueeState(document.visibilityState === 'visible' ? 'running' : 'paused'));
-            window.addEventListener('pageshow', (e) => {
-                if (e.persisted) { document.body.classList.remove('is-exiting'); setMarqueeState('running'); }
-            });
-        });
+const startOf = n => ((n * STAGGER) % LOOP + LOOP) % LOOP;
+/* n counts down from the first row; above it is negative. Every second row is
+   upside down and runs the other way. */
+function hang(n) {
+    const el = document.createElement('div'), flip = n % 2 !== 0;
+    el.className = flip ? 'row flip' : 'row';
+    el.innerHTML = '<img src="/cuceugrta.webp" alt="" decoding="sync">'.repeat(perRow);
+    // a new row joins in step with the ones already moving
+    const played = rows.length ? rows[0].anim.currentTime - rows[0].start : 0;
+    if (n < 0) wall.prepend(el); else wall.append(el);
+    const path = ['translateX(-50%)', 'translateX(0)'];
+    const anim = el.animate({ transform: flip ? path.reverse() : path }, { duration: LOOP, iterations: Infinity });
+    anim.currentTime = startOf(n) + played;
+    anim.playbackRate = speed;
+    rows.push({ el, anim, start: startOf(n) });
+}
+function fillWall() {
+    if (!stage.clientWidth || !stage.clientHeight) return;
+    if (!rows.length) hang(0);
+    // half a row has to cover the whole width, or the loop shows a gap
+    while (rows[0].el.offsetWidth / 2 < stage.clientWidth) {
+        perRow *= 2; above = below = 0; rows.length = 0;
+        wall.replaceChildren(); hang(0);
+    }
+    const rowH = rows[0].el.offsetHeight + parseFloat(getComputedStyle(wall).rowGap);
+    while (rows.length * rowH < stage.clientHeight + rowH * 2) { hang(--above); hang(++below); }
+}
+fillWall();
+new ResizeObserver(fillWall).observe(stage);        // the window grew, a phone turned, the bar closed
 
-        // ── STREAM STATUS + NOW PLAYING BANNER ───────────────
-        const STREAM_BASE = "https://stream.cuceu.co.uk";
-        let bannerShown = false;
-        let lastBannerTitle = '';
+const logo = rows[0].el.firstElementChild;
+const showWall = () => wall.classList.add('ready');
+if (logo.complete) showWall(); else logo.addEventListener('load', showWall, { once: true });
 
-        async function refreshBannerArt() {
-            try {
-                const artUrl = (await fetch(`${STREAM_BASE}/artwork.txt?t=${Date.now()}`).then(r => r.text())).trim();
-                if (artUrl && artUrl.startsWith('http')) {
-                    const img = document.getElementById('banner-art');
-                    img.onload = () => img.classList.add('has-art');
-                    img.src = artUrl;
-                }
-            } catch (e) { /* no big deal */ }
-        }
-        async function checkStream() {
-            const fmBadgeTextEl = document.getElementById('fm-badge-text');
-            const fmBadgeEl = document.getElementById('fm-badge');
-            const liveDot = fmBadgeEl.querySelector('.recording-dot');
-            const banner = document.getElementById('now-playing-banner');
-            try {
-                const response = await fetch(`${STREAM_BASE}/status-json.xsl?t=${Date.now()}`);
-                if (!response.ok) throw new Error('not ok');
-                const data = await response.json();
-                const source = data.icestats?.source;
-                if (source) {
-                    const title = Array.isArray(source) ? (source[0].title || 'ON AIR') : (source.title || 'ON AIR');
-                    fmBadgeTextEl.innerText = "On Air";
-                    fmBadgeEl.classList.add('visible');
-                    liveDot.style.display = 'block';
-                    document.getElementById('head-live-dot').classList.add('visible');
-                    document.getElementById('banner-track').textContent = title;
-                    if (title !== lastBannerTitle) { lastBannerTitle = title; refreshBannerArt(); }
-                    if (!bannerShown) {
-                        bannerShown = true;
-                        setTimeout(() => banner.classList.add('visible'), 2200);
-                    }
-                } else { throw new Error('No source'); }
-            } catch (e) {
-                if (bannerShown) { document.getElementById('now-playing-banner').classList.remove('visible'); bannerShown = false; }
-                fmBadgeTextEl.innerText = "Offline";
-                fmBadgeEl.classList.add('visible');
-                liveDot.style.display = 'none';
-                document.getElementById('head-live-dot').classList.remove('visible');
-            }
-        }
-        checkStream();
-        setInterval(checkStream, 15000);
+/* it starts still, then gathers speed like a tape deck */
+function setSpeed(s) { speed = s; for (const r of rows) r.anim.playbackRate = s; }
+setTimeout(() => {
+    const from = performance.now();
+    (function up(now) {
+        if (CALM.matches) return setSpeed(0);
+        const p = Math.min(1, Math.max(0, (now - from) / 2500));
+        setSpeed(p ** 3);
+        if (p < 1) requestAnimationFrame(up);
+    })(from);
+}, 1000);
+CALM.addEventListener('change', () => setSpeed(CALM.matches ? 0 : 1));
 
-        // ── TV: are the TouchDesigner visuals on air? ────────
-        // Over https the stream comes through the Cloudflare tunnel; served
-        // from the Mac itself (localhost / home network), ask MediaMTX directly.
-        const TV_URL = location.protocol === 'https:'
-            ? 'https://tv.cuceu.co.uk/live/tv/index.m3u8'
-            : `http://${location.hostname}:8888/live/tv/index.m3u8`;
-        async function checkTv() {
-            let live = false;
-            try { live = (await fetch(TV_URL, { cache: 'no-store' })).ok; } catch (e) { /* off air */ }
-            document.getElementById('tv-badge').classList.toggle('live', live);
-            document.getElementById('tv-badge-text').textContent = live ? 'On Air' : 'Offline';
-        }
-        checkTv();
-        setInterval(checkTv, 15000);
+/* ── BETWEEN PAGES — a logo leaves the wall, or comes back to it ── */
+/* lends the name to the right-way-up logo nearest the middle that's fully in view */
+function lendLogo() {
+    returnLogo();
+    if (!wall.classList.contains('ready')) return;
+    const s = stage.getBoundingClientRect(), x = s.left + s.width / 2, y = s.top + s.height / 2;
+    let best = null, nearest = Infinity;
+    for (const img of wall.querySelectorAll('.row:not(.flip) img')) {
+        const r = img.getBoundingClientRect();
+        if (r.left < s.left || r.right > s.right || r.top < s.top || r.bottom > s.bottom) continue;
+        const d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (d < nearest) { nearest = d; best = img; }
+    }
+    if (best) best.classList.add('lent');
+}
+function returnLogo() { wall.querySelectorAll('.lent').forEach(img => img.classList.remove('lent')); }
+window.addEventListener('pageswap', e => { if (e.viewTransition) lendLogo(); });
+window.addEventListener('pagereveal', e => {
+    returnLogo();
+    if (!e.viewTransition) return;
+    if (logo.complete) showWall();      // it may have loaded since the script ran
+    lendLogo();
+    e.viewTransition.finished.finally(returnLogo);
+});
 
-        // ── KEYBOARD SHORTCUTS (1-4 → dock items) ────────────
-        document.addEventListener('keydown', (e) => {
-            const dockApps = document.querySelectorAll('.dock-app');
-            const key = parseInt(e.key);
-            if (key >= 1 && key <= dockApps.length) dockApps[key - 1].click();
-        });
-    </script>
+/* ── WHAT'S LIVE ────────────────────────────────────────────── */
+function setState(id, live) {
+    $(`#${id} .live`).classList.toggle('shown', live);
+    $(`#${id} .off`).classList.toggle('shown', !live);
+}
 
+/* the cover, once it has loaded; '' when there isn't one that works */
+const loadCover = url => new Promise(done => {
+    if (!url) return done('');
+    const img = new Image();
+    img.onload = () => done(url);
+    img.onerror = () => done('');
+    setTimeout(done, 4000, '');         // a cover that never answers doesn't hold up the title
+    img.src = url;
+});
+
+const now = $('#now'), song = $('#song'), cover = $('#song img'), title = $('#song p');
+const settled = wait(MEDIUM * 2);       // the page arrives first, then the bar opens
+let onAir = null;                       // the track in the bar
+async function checkRadio() {
+    const track = await CuceuStation.track(), live = track !== null;
+    setState('radio-state', live);
+    $('#on-air').classList.toggle('shown', live);
+    if (live && track !== onAir) {
+        onAir = track;
+        const art = await loadCover(await CuceuStation.artwork());
+        if (onAir !== track) return;                // it changed again meanwhile
+        // the old song fades out, changes while it can't be seen, and fades in
+        if (now.classList.contains('open')) { song.classList.remove('shown'); await wait(MEDIUM); }
+        title.textContent = track;
+        cover.hidden = !art;
+        if (art) cover.src = art;
+        song.classList.add('shown');
+    }
+    if (!live) onAir = null;
+    await settled;
+    now.classList.toggle('open', live);
+}
+async function checkTv() { setState('tv-state', await CuceuStation.tvLive()); }
+checkRadio(); setInterval(checkRadio, 15000);
+checkTv(); setInterval(checkTv, 15000);
+
+/* ── KEYS 1-4 — the dock, left to right ─────────────────────── */
+document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    document.querySelectorAll('.dock a')[e.key - 1]?.click();
+});
+</script>
+    <i id="built" hidden></i>
 </body>
 </html>
