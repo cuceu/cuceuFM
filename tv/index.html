@@ -1,141 +1,134 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="fixed">
 <head>
     <meta charset="UTF-8">
+    <style>@view-transition{navigation:auto}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/shared.js?v=2"></script>
     <title>cuceu.tv</title>
     <meta name="description" content="cuceu.fm live visuals — the radio, with pictures. Broadcasting from London.">
     <meta property="og:title" content="cuceu.tv">
     <meta property="og:description" content="Live visuals from cuceu.fm, broadcasting from London.">
-    <meta name="theme-color" content="#0b0b0b">
+    <meta name="theme-color" content="#000">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dominant-baseline=%22central%22 font-size=%2255%22 font-weight=%22900%22 font-family=%22Helvetica, Arial, sans-serif%22 letter-spacing=%22-2%22>.tv</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared.css?v=2">
     <style>
-        :root {
-            --ink:#0b0b0b; --paper:#f7f6f4; --dim:#8b877e; --accent:#dc772b;
-            --mono:'Space Mono', ui-monospace, monospace;
-            --disp:'Archivo', system-ui, sans-serif;
-            --glide:cubic-bezier(.4,0,.2,1);
-        }
-        * { box-sizing:border-box; margin:0; }
-        html, body { height:100dvh; overflow:hidden; background:var(--ink); color:var(--paper); }
-        body { font-family:var(--mono); }
-
-        /* the picture, edge to edge */
+        /* a screen is black in both themes (the dark pages' black); the chips on it stay paper */
+        html, body { background:#000; }
+        body { color:var(--bg); }
         main { position:fixed; inset:0; }
-        #tv { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent; }
 
-        /* VIEWS — fit (whole frame over a blurred copy of itself), fill (crop
-           to the screen), rotate (turned 90° so a portrait phone shows the
-           whole landscape frame, big) */
-        #bg { position:absolute; inset:-8%; width:116%; height:116%; display:none;
-            filter:blur(28px) brightness(.62) saturate(1.1); pointer-events:none; }
-        body[data-view="fit"] #bg, body[data-view="rotate"] #bg { display:block; }
-        body[data-view="fit"] #tv { object-fit:contain; }
-        body[data-view="rotate"] #tv { object-fit:contain; inset:auto; left:50%; top:50%;
-            width:100dvh; height:100dvw; transform:translate(-50%, -50%) rotate(90deg); }
+        /* ── THE PICTURE ───────────────────────────── */
+        /* fit: the whole frame over a blurred copy of itself. fill: cropped to the
+           screen. rotate: turned 90°, so an upright phone shows it big. */
+        #tv { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+        #bg { position:absolute; inset:-8%; width:116%; height:116%; pointer-events:none;
+            filter:blur(28px) brightness(.62) saturate(1.1); }
+        body[data-view="fill"] #tv { object-fit:cover; }
+        body[data-view="fill"] #bg { display:none; }
+        body[data-view="rotate"] #tv { inset:auto; left:50%; top:50%; width:100dvh; height:100dvw;
+            transform:translate(-50%, -50%) rotate(90deg); }
 
-        /* off air / tuning in — sits over the picture until it plays */
-        #slate { position:absolute; inset:0; display:grid; place-items:center; gap:18px;
-            align-content:center; background:var(--ink); text-align:center; padding:24px; }
-        body.playing #slate { display:none; }
-        #slate-text { font-size:11px; font-weight:700; letter-spacing:4px; text-transform:uppercase;
-            color:var(--dim); }
+        /* ── NO PICTURE — black, with the words under the logo ── */
+        #slate { position:absolute; inset:0; background:#000;
+            transition:opacity var(--medium) var(--ease), visibility 0s; }
+        body.playing #slate { opacity:0; visibility:hidden; transition-delay:0s, var(--medium); }
+        #words { position:absolute; left:0; right:0; top:50%; margin:0; padding:0 var(--edge); text-align:center;
+            font:700 var(--xs)/1.6 var(--mono); letter-spacing:3px; text-transform:uppercase; opacity:.75;
+            transition:opacity var(--medium) var(--ease); }
+        #words.out, body.blocked #words { opacity:0; }
 
-        /* chrome: back bottom-left, controls bottom-right — sleeps when idle */
-        .chrome { position:absolute; z-index:2; bottom:16px; display:flex; align-items:center;
-            gap:8px; transition:opacity .45s ease; }
-        #home { left:16px; }
-        #controls { right:16px; }
-        /* chips: the radio page's "← Back" button, at TV size */
-        .chip { display:inline-flex; align-items:center; justify-content:center; gap:7px;
-            height:36px; min-width:36px; padding:0 13px; border:1px solid var(--ink);
-            background:var(--paper); color:var(--ink); cursor:pointer; text-decoration:none;
-            font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:1px;
-            text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35);
-            transition:background .2s, color .2s, border-color .2s; }
-        .chip.icon { width:36px; padding:0; }
-        .chip svg { width:16px; height:16px; flex-shrink:0; }
-        .chip[hidden] { display:none; }
-        .chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-        @media (hover:hover) {
-            .chip:hover { background:var(--accent); border-color:var(--accent); color:var(--paper); }
-        }
-        /* phones and tablets: thumb-sized */
-        @media (pointer:coarse) {
-            .chip { height:44px; min-width:44px; }
-            .chip.icon { width:44px; }
-            .chrome { bottom:14px; } #home { left:14px; } #controls { right:14px; }
-        }
-        /* the graffiti mark, built like the fm page's (logo + Archivo ".fm").
-           Big, centred just above the tap button until the first tap for sound; then it glides to
-           the top-left corner, small, and stays as the way back to the radio. */
-        @property --w { syntax:'<length>'; inherits:true; initial-value:110px; }
-        #brand { position:absolute; z-index:3; display:flex; align-items:flex-end;
-            text-decoration:none; --w:min(74vw, 560px);
+        /* ── THE LOGO ──────────────────────────────── */
+        /* Big over the words or the button. Once there's sound and a picture it
+           glides to the corner, and is the way to the radio. */
+        @property --w { syntax:'<length>'; inherits:true; initial-value:200px; }
+        #brand { position:absolute; z-index:3; --w:min(74vw, 560px); color:var(--bg);
             top:50%; left:50%; transform:translate(-50%, calc(-100% - 18px));
-            transition:--w .8s var(--glide), top .8s var(--glide), left .8s var(--glide),
-                       transform .8s var(--glide); }
-        #brand img { width:var(--w); display:block; filter:drop-shadow(0 2px 8px rgba(0,0,0,.45)); }
-        #brand span { font-family:var(--disp); font-weight:900; line-height:1; color:var(--paper);
-            font-size:calc(var(--w) * .138); margin-left:calc(var(--w) * -.035); margin-bottom:2%;
-            text-shadow:0 1px 6px rgba(0,0,0,.55); }
-        body:not(.intro) #brand { --w:108px; top:14px; left:16px; transform:translate(0, 0); }
-        body.idle { cursor:none; }
-        body.idle .chrome { opacity:0; pointer-events:none; }
+            transition:--w var(--slow) var(--ease), top var(--slow) var(--ease), left var(--slow) var(--ease),
+                       transform var(--slow) var(--ease); }
+        #brand span { text-shadow:0 0 2px rgba(0,0,0,.5), 0 1px 6px rgba(0,0,0,.6); }   /* holds up on a bright picture */
+        #brand::after { content:''; position:absolute; inset:-10px; }                    /* thumb-sized, even when small */
+        @media (max-height:500px) { #brand { --w:min(60vw, 420px); } }
+        body.playing:not(.intro) #brand { --w:108px; top:var(--edge); left:var(--edge); transform:translate(0, 0); }
 
-        /* sound is off until the first tap (browsers block autoplay with sound) */
-        #unmute { position:absolute; z-index:3; left:50%; top:50%; transform:translateX(-50%);
-            background:var(--accent); color:var(--paper); border:none; cursor:pointer;
-            padding:12px 22px; font-family:var(--mono); font-size:11px; font-weight:700;
-            letter-spacing:3px; text-transform:uppercase; box-shadow:2px 3px 0 rgba(0,0,0,.35); }
-        body:not(.intro) #unmute, body:not(.playing) #unmute { display:none; }
+        /* ── THE MAIN BUTTON — until the first sound ── */
+        #go { position:absolute; z-index:3; top:50%; left:50%; transform:translateX(-50%);
+            height:max(44px, var(--chip)); padding:0 22px; opacity:0; visibility:hidden;
+            transition:opacity var(--medium) var(--ease), visibility 0s var(--medium), background var(--quick) var(--ease),
+                       color var(--quick) var(--ease), border-color var(--quick) var(--ease); }
+        body.blocked #go, body.intro.playing #go { opacity:1; visibility:visible; transition-delay:0s; }
 
-        @media (prefers-reduced-motion: reduce) { #brand { transition:none; } }
+        /* ── THE CONTROLS — asleep, they can't be seen, pressed or focused ── */
+        .chrome { position:absolute; z-index:2; bottom:var(--edge); display:flex; gap:8px;
+            transition:opacity var(--medium) var(--ease), visibility 0s; }
+        #way-home { left:var(--edge); }
+        #controls { right:var(--edge); }
+        body.idle.playing .chrome { opacity:0; visibility:hidden; transition-delay:0s, var(--medium); }
+        body.idle.playing, body.idle.playing #brand { cursor:none; }
+
+        /* real TVs: readable from the sofa */
+        @media (min-width:1600px) {
+            :root { --chip:48px; --xs:var(--lg); }
+            .chip svg { width:22px; height:22px; }
+            body.playing:not(.intro) #brand { --w:160px; }
+        }
     </style>
 </head>
 <body class="intro">
     <main>
         <canvas id="bg" width="64" height="36" aria-hidden="true"></canvas>
-        <video id="tv" playsinline muted autoplay aria-label="cuceu.fm live visuals"></video>
+        <video id="tv" playsinline muted autoplay aria-label="cuceu.tv, live"></video>
 
-        <div id="slate" role="status">
-            <div id="slate-text">Tuning in</div>
-        </div>
+        <div id="slate"><p id="words" role="status">Tuning in</p></div>
 
-        <a id="brand" href="/fm/" title="Back to the radio"><img src="/fm/cuceugrta.png" alt="CUCEU"><span>.tv</span></a>
+        <a class="mark" id="brand" href="/fm/"><img src="/cuceugrta.webp" alt="CUCEU"><span>.tv</span></a>
+        <button class="chip go" id="go">Tap for sound</button>
 
-        <a class="chrome chip" id="home" href="/">← Back</a>
-
+        <nav class="chrome" id="way-home"><a class="chip" href="/">← Home</a></nav>
+        <script>
+            // the way back goes where you came from: Radio, or else home
+            if (/\/fm\/$/.test(document.referrer)) {
+                const back = document.querySelector('#way-home a');
+                back.href = '/fm/';
+                back.textContent = '← Radio';
+            }
+        </script>
         <div class="chrome" id="controls">
             <button class="chip" id="view"></button>
             <button class="chip icon" id="sound"></button>
             <button class="chip icon" id="full"></button>
         </div>
-
-        <button id="unmute">Tap for sound</button>
     </main>
 
 <script>
 'use strict';
 
-/* cuceu.tv — the TouchDesigner stream on its own page.
-   OBS → MediaMTX on the Mac → Cloudflare tunnel (tv.cuceu.co.uk) → HLS.
-   Starts muted so it can autoplay (TVs, kiosks); one tap turns sound on. */
-const tv = document.getElementById('tv');
-const slateText = document.getElementById('slate-text');
-const soundBtn = document.getElementById('sound');
-const body = document.body;
+/* cuceu.tv — the TouchDesigner picture with the radio's sound.
+   OBS → MediaMTX on the Mac → Cloudflare tunnel → HLS.
+   Browsers block sound until a tap, so it starts muted. /tv/?sound, the TV link
+   on Radio, tries with sound first. */
+const $ = id => document.getElementById(id);
+const tv = $('tv'), words = $('words'), brand = $('brand'), go = $('go');
+const MEDIUM = 450;   // --medium, in ms
 
-// served from the Mac itself (localhost / home network) → read MediaMTX directly
-const TV_URL = location.protocol === 'https:'
-    ? 'https://tv.cuceu.co.uk/live/tv/index.m3u8'
-    : `http://${location.hostname}:8888/live/tv/index.m3u8`;
-const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
-const HLS_SRI = 'sha256-maQwL8IULTbCIas0qIoIBO/h9GcLRCDajipxL0932Fo=';
-const NATIVE_HLS = tv.canPlayType('application/vnd.apple.mpegurl') !== '';
+/* What the page is doing lives in classes on <body>:
+     intro    no sound yet: big logo, "Tap for sound"
+     playing  a picture is on; without it the black slate covers the page
+     off      nothing on air
+     blocked  the browser won't play anything until a tap
+     idle     3s without a tap, a key or the mouse */
+const is = name => document.body.classList.contains(name);
+function now(states) {
+    for (const [name, yes] of Object.entries(states)) document.body.classList.toggle(name, yes);
+    label(brand, opening() ? 'Turn the sound on' : 'To the radio');
+}
+function label(el, text) { el.setAttribute('aria-label', text); el.title = text; }
+
+/* until the first sound, the big logo and Enter do what the button does */
+const opening = () => is('blocked') || (is('intro') && !is('off'));
 
 /* icons for the chips: each shows the current state */
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -149,12 +142,13 @@ const ICON = {
     full:   svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
     exit:   svg('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
 };
-function label(btn, text) { btn.setAttribute('aria-label', text); btn.title = text; }
 
-let hls = null, hlsLoading = null, retryT = null, idleT = null, wakeLock = null;
-let lastT = -1, stuck = 0;
-
-function setSlate(text) { slateText.textContent = text; body.classList.remove('playing'); }
+/* ── THE STREAM ─────────────────────────────────────────────── */
+const NATIVE_HLS = tv.canPlayType('application/vnd.apple.mpegurl') !== '';
+const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+const HLS_SRI = 'sha256-maQwL8IULTbCIas0qIoIBO/h9GcLRCDajipxL0932Fo=';
+let hls = null, hlsLoading = null, retryT = null, startT = null, wordsT = null;
+let started = false, lastTime = -1, still = 0;
 
 function loadHls() {
     if (window.Hls) return Promise.resolve();
@@ -168,71 +162,110 @@ function loadHls() {
     return hlsLoading;
 }
 
-function play() {
-    tv.play().catch(err => {
-        // only a blocked autoplay needs the viewer; other failures retry on their own
-        if (err && err.name === 'NotAllowedError') setSlate('Tap to start');
-    });
+/* cover the picture and say why; words already on screen fade over */
+function slate(text) {
+    clearTimeout(wordsT);
+    const swap = () => { words.textContent = text; words.classList.remove('out'); };
+    if (is('playing') || words.textContent === text || CALM.matches) swap();
+    else { words.classList.add('out'); wordsT = setTimeout(swap, MEDIUM); }
+    now({ playing: false });
+}
+
+/* a picture is moving */
+function picture() {
+    clearTimeout(startT);
+    started = true; still = 0;
+    if (is('intro')) go.textContent = 'Tap for sound';
+    if (!is('playing')) poke();              // the controls get their 3 seconds from here
+    now({ playing: true, off: false, blocked: false });
+    keepAwake();
+}
+
+/* Play. A browser that refuses sound gets it muted, with the button for sound;
+   one that refuses even that waits for a tap. */
+async function play() {
+    try {
+        await tv.play();
+        if (!tv.muted) now({ intro: false });
+    } catch (err) {
+        if (!err || err.name !== 'NotAllowedError') return;    // dropped or restarted: handled there
+        if (!tv.muted) { setMuted(true); now({ intro: true }); play(); return; }
+        clearTimeout(startT);
+        go.textContent = 'Tap to start';
+        now({ blocked: true });
+    }
 }
 
 function start() {
-    clearTimeout(retryT);
-    if (NATIVE_HLS) { tv.src = TV_URL; play(); return; }   // Safari / iOS / Apple TV: keeps AirPlay
+    clearTimeout(retryT); clearTimeout(startT);
+    startT = setTimeout(offAir, 15000);                        // no answer at all
+    const volume = Number(CuceuStore.get('cuceu-volume', 1));  // as loud as the radio was
+    tv.volume = volume > 0 && volume <= 1 ? volume : volume === 0 ? .2 : 1;    // there's no volume control here, so never silent
+    if (NATIVE_HLS) { tv.src = CuceuStation.tv; play(); return; }   // Safari, iOS, Apple TV: keeps AirPlay
     loadHls().then(() => {
         if (hls) return;
-        if (!window.Hls || !Hls.isSupported()) { setSlate('This browser can’t play the stream'); return; }
+        if (!window.Hls || !Hls.isSupported()) { clearTimeout(startT); slate('This browser can’t play the stream'); return; }
         hls = new Hls();
-        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) retry(); });
-        hls.loadSource(TV_URL);
+        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) offAir(); });
+        hls.loadSource(CuceuStation.tv);
         hls.attachMedia(tv);
         play();
-    }).catch(() => { setSlate('Couldn’t load the player'); retryT = setTimeout(start, 8000); });
+    }).catch(() => { clearTimeout(startT); slate('Couldn’t load the player'); retryT = setTimeout(start, 8000); });
 }
 
 function stop() {
+    started = false; still = 0; lastTime = -1;
     if (hls) { hls.destroy(); hls = null; }
     tv.pause(); tv.removeAttribute('src'); tv.load();
-    lastT = -1; stuck = 0;
 }
 
-/* nothing on air (or it dropped): show the slate and keep knocking */
-function retry() {
-    stop();
-    setSlate('Visuals off air — back soon');
-    clearTimeout(retryT);
+/* nothing on air, or it dropped: say so, and keep knocking */
+function offAir() {
+    const showing = is('playing');
+    clearTimeout(startT); clearTimeout(retryT);
+    started = false;
+    slate('Off air');
+    now({ off: true, blocked: false });
+    if (showing) setTimeout(stop, MEDIUM); else stop();        // the last frame fades before it goes
     retryT = setTimeout(start, 5000);
 }
 
-tv.addEventListener('playing', () => { body.classList.add('playing'); keepAwake(); });
-tv.addEventListener('error', () => { if (tv.getAttribute('src')) retry(); });
+tv.addEventListener('playing', picture);
+tv.addEventListener('error', () => { if (tv.getAttribute('src')) offAir(); });
 
-/* a native player can freeze on the last frame when the stream stops */
+/* The picture can freeze without an error. After 4s say so, after 12s start
+   over, and if it moves again by itself, show it again. */
 setInterval(() => {
-    if (tv.paused || !body.classList.contains('playing')) return;
-    stuck = tv.currentTime === lastT ? stuck + 1 : 0;
-    lastT = tv.currentTime;
-    if (stuck >= 3) retry();
-}, 4000);
+    const moved = tv.currentTime !== lastTime;
+    lastTime = tv.currentTime;
+    if (!started || tv.paused || document.hidden) { still = 0; return; }
+    if (moved) { still = 0; if (!is('playing')) picture(); return; }
+    still++;
+    if (still === 4) slate('Tuning in');
+    if (still === 12) { stop(); start(); }
+}, 1000);
 
-/* sound: off until a tap, because browsers block autoplay with sound */
-function syncSound() {
-    soundBtn.innerHTML = tv.muted ? ICON.off : ICON.on;
-    label(soundBtn, tv.muted ? 'Sound is off — turn on (M)' : 'Sound is on — turn off (M)');
+/* ── SOUND ──────────────────────────────────────────────────── */
+const soundBtn = $('sound');
+function setMuted(muted) {
+    tv.muted = muted;
+    soundBtn.innerHTML = muted ? ICON.off : ICON.on;
+    label(soundBtn, muted ? 'Sound is off — turn on (M)' : 'Sound is on — turn off (M)');
 }
-function setMuted(m) {
-    tv.muted = m;
-    if (!m) body.classList.remove('intro');   // the opening is over; muting later only mutes
-    syncSound();
-    if (!m) play();
-}
-syncSound();
-document.getElementById('unmute').addEventListener('click', () => setMuted(false));
-soundBtn.addEventListener('click', () => setMuted(!tv.muted));
-document.getElementById('slate').addEventListener('click', () => {
-    if (slateText.textContent === 'Tap to start') { setSlate('Tuning in'); setMuted(false); }
+/* the first time, this ends the opening for good; muting later only mutes */
+function soundOn() { setMuted(false); now({ intro: false, blocked: false }); play(); }
+const toggleSound = () => { if (tv.muted) soundOn(); else setMuted(true); };
+
+go.addEventListener('click', soundOn);
+soundBtn.addEventListener('click', toggleSound);
+brand.addEventListener('click', e => {
+    if (!opening() || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    soundOn();
 });
 
-/* fullscreen the whole page so the controls stay reachable */
+/* ── FULLSCREEN — the whole page, so the controls stay reachable ── */
+const fullBtn = $('full');
 function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else if (document.documentElement.requestFullscreen) {
@@ -243,7 +276,6 @@ function toggleFullscreen() {
     }
     else if (tv.webkitEnterFullscreen) tv.webkitEnterFullscreen();   // iPhone
 }
-const fullBtn = document.getElementById('full');
 function syncFull() {
     const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
     fullBtn.innerHTML = on ? ICON.exit : ICON.full;
@@ -252,77 +284,97 @@ function syncFull() {
 fullBtn.hidden = !(document.documentElement.requestFullscreen || tv.webkitEnterFullscreen);
 document.addEventListener('fullscreenchange', syncFull);
 document.addEventListener('webkitfullscreenchange', syncFull);
-syncFull();
 fullBtn.addEventListener('click', toggleFullscreen);
 tv.addEventListener('dblclick', toggleFullscreen);
-document.addEventListener('keydown', e => {
-    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-    if (e.key === 'm' || e.key === 'M') setMuted(!tv.muted);
-});
 
-/* ── VIEWS: fit (blurred live backdrop) · fill · rotate (portrait only) ── */
-const viewBtn = document.getElementById('view');
-const bg = document.getElementById('bg');
-const bgCtx = bg.getContext('2d');
-const VIEW_LABEL = { fit: 'Fit', fill: 'Fill', rotate: 'Rotate' };
-const portrait = () => matchMedia('(orientation: portrait)').matches;
-const touch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;   // phones, tablets
-// phones get fit + rotate only; fill (cropped to the screen) is for big screens
-const views = () => touch() ? (portrait() ? ['fit', 'rotate'] : ['fit'])
-                            : (portrait() ? ['fit', 'fill', 'rotate'] : ['fit', 'fill']);
-let view = null;
-try { view = localStorage.getItem('cuceu-tv-view'); } catch {}
+/* ── VIEWS — fit · fill · rotate ────────────────────────────── */
+const viewBtn = $('view');
+const NAME = { fit: 'Fit', fill: 'Fill', rotate: 'Rotate' };
+const PHONE = matchMedia('(hover: none) and (pointer: coarse)'), UPRIGHT = matchMedia('(orientation: portrait)');
+let wanted = CuceuStore.get('cuceu-tv-view');     // kept while a screen can't show it, like Rotate on a sideways phone
 
+function views() {
+    // phones and tablets: never fill, it crops too much. Rotate only makes sense upright.
+    if (PHONE.matches) return UPRIGHT.matches ? ['fit', 'rotate'] : ['fit'];
+    const picture = tv.videoWidth / tv.videoHeight || 16 / 9, screen = innerWidth / innerHeight;
+    const same = Math.min(picture, screen) / Math.max(picture, screen) > .985;   // fit already fills it
+    return ['fit', ...(same ? [] : ['fill']), ...(UPRIGHT.matches ? ['rotate'] : [])];
+}
 function applyView() {
-    const ok = views();
-    if (!ok.includes(view)) view = ok[0];
-    body.dataset.view = view;
-    viewBtn.innerHTML = ICON[view] + `<span>${VIEW_LABEL[view]}</span>`;
-    label(viewBtn, `View: ${VIEW_LABEL[view]} — tap to change`);
-    viewBtn.hidden = ok.length < 2;   // nothing to switch between
+    const ok = views(), view = ok.includes(wanted) ? wanted : ok[0];
+    document.body.dataset.view = view;
+    viewBtn.innerHTML = `${ICON[view]}<span>${NAME[view]}</span>`;
+    label(viewBtn, `View: ${NAME[view]} — tap to change`);
+    viewBtn.hidden = ok.length < 2;               // nothing to switch between
 }
 viewBtn.addEventListener('click', () => {
-    const order = views();
-    view = order[(order.indexOf(view) + 1) % order.length];
-    try { localStorage.setItem('cuceu-tv-view', view); } catch {}
-    applyView();
+    const ok = views();
+    wanted = ok[(ok.indexOf(document.body.dataset.view) + 1) % ok.length];
+    CuceuStore.set('cuceu-tv-view', wanted);
+    fadeTo(applyView);
 });
-matchMedia('(orientation: portrait)').addEventListener('change', applyView);
-applyView();
+addEventListener('resize', applyView);
+tv.addEventListener('resize', applyView);         // the picture's own shape is known
 
-/* the backdrop is the live picture itself, tiny and heavily blurred, so it
-   moves and shifts colour with the visuals. 64×36 at ~15fps costs nothing. */
-function drawBg() {
-    if (body.dataset.view !== 'fill' && body.classList.contains('playing') && tv.readyState >= 2) {
-        try { bgCtx.drawImage(tv, 0, 0, bg.width, bg.height); } catch {}
-    }
+/* The backdrop is the live picture itself, tiny and heavily blurred, so it moves
+   and shifts colour with it. 64×36 at ~15fps costs nothing. */
+const bg = $('bg'), bgCtx = bg.getContext('2d');
+setInterval(() => {
+    if (document.body.dataset.view === 'fill' || !is('playing') || tv.readyState < 2) return;
+    try { bgCtx.drawImage(tv, 0, 0, bg.width, bg.height); } catch { /* not ready */ }
+}, 66);
+
+/* ── KEYS ───────────────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const key = e.key.toLowerCase();
+    if (key === 'f') toggleFullscreen();
+    if (key === 'm') toggleSound();
+    if (key === 'enter' && opening() && document.activeElement === document.body) soundOn();
+});
+
+/* ── SLEEP ──────────────────────────────────────────────────── */
+/* The controls sleep after 3s without input, but only over a moving picture. The
+   tap or key that wakes them does only that: it never presses one nobody could
+   see. A key also brings focus back to where it was. */
+let sleepT = null, waking = false, lastFocus = null;
+const asleep = () => is('idle') && is('playing');
+function poke(e) {
+    if (e && e.type !== 'pointermove') waking = asleep();
+    document.body.classList.remove('idle');
+    if (waking && e && e.type === 'keydown' && lastFocus) lastFocus.focus();
+    if (e && e.type === 'pointerdown' && started && tv.paused) play();     // a phone call or the like paused it
+    clearTimeout(sleepT);
+    sleepT = setTimeout(() => {
+        const f = document.activeElement;
+        lastFocus = f && f.closest('.chrome') ? f : null;
+        document.body.classList.add('idle');
+    }, 3000);
 }
-setInterval(drawBg, 66);
+document.addEventListener('click', e => {
+    if (waking && e.target.closest('.chrome')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+['pointermove', 'pointerdown', 'keydown'].forEach(type => document.addEventListener(type, poke, { passive: true }));
 
-/* keep the screen on while it's playing — TVs, tablets, laptops on a shelf */
+/* keep the screen on while it plays: TVs, tablets, a laptop on a shelf */
+let wakeLock = null;
 async function keepAwake() {
     if (wakeLock || !('wakeLock' in navigator)) return;
     try {
         wakeLock = await navigator.wakeLock.request('screen');
         wakeLock.addEventListener('release', () => { wakeLock = null; });
-    } catch {}
+    } catch { /* not allowed right now */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && body.classList.contains('playing')) keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && is('playing')) keepAwake(); });
+addEventListener('pageshow', e => { if (e.persisted) { slate('Tuning in'); stop(); start(); } });   // back with the Back button
 
-/* chrome and cursor sleep after 3s without input. The tap or key that wakes
-   them does only that: it never presses a control nobody could see. */
-let waking = false;
-function poke(e) {
-    if (e && e.type !== 'pointermove') waking = body.classList.contains('idle');
-    body.classList.remove('idle');
-    clearTimeout(idleT);
-    idleT = setTimeout(() => body.classList.add('idle'), 3000);
-}
-['pointermove', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, poke, { passive: true }));
-document.addEventListener('click', e => {
-    if (waking && e.target.closest('.chrome')) { e.preventDefault(); e.stopImmediatePropagation(); }
-}, true);
-
+/* ── GO ─────────────────────────────────────────────────────── */
+const withSound = new URLSearchParams(location.search).has('sound');
+if (withSound) history.replaceState(null, '', location.pathname);
+setMuted(!withSound);
+syncFull();
+applyView();
+now({});
 poke();
 start();
 </script>
