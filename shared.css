@@ -1,470 +1,84 @@
-/* ═══════════════════════════════════════════════════════════════
-   CUCEU — Shared Design System · Frutiger Aero edition
-   Single source of truth for brand tokens, components & utilities.
-   ═══════════════════════════════════════════════════════════════ */
+/* cuceu — the look every page shares: colours, type, speeds, and the parts that
+   appear on more than one page. What only one page needs lives in that page.
+   Changed this file or shared.js? Raise the ?v= number in every page's <head>,
+   so nobody gets a new page with yesterday's styles. */
 
-/* ── DESIGN TOKENS ─────────────────────────────────────────── */
+/* ── TOKENS ────────────────────────────────────────── */
 :root {
-    /* Brand ramp */
-    --c-amber: #d07329;
-    --c-amber-bright: #f0913c;
-    --c-amber-hot: #ffb066;
-    --c-amber-deep: #8f4a14;
-    --c-amber-soft: rgba(208, 115, 41, 0.08);
-    --c-amber-glow: rgba(240, 145, 60, 0.55);
-    --c-amber-15: rgba(208, 115, 41, 0.15);
-    --c-amber-20: rgba(208, 115, 41, 0.2);
+    color-scheme:light;
+    --bg:#f7f6f4; --ink:#141414; --dim:#66625a; --line:#d9d6cd; --tape:#0b0b0b;
+    --accent:#dc772b;               /* the logo's orange: it only ever means live */
+    --on-accent:#0b0b0b;
 
-    /* Surfaces — warm pearl Aero */
-    --c-bg: #f6f1e8;
-    --c-bg-deep: #ece4d6;
-    --c-text: #221c14;
-    --c-text-muted: #8a7f70;
-    --c-text-inverse: #f6f1e8;
+    --mono:'Space Mono', ui-monospace, monospace;
+    --disp:'Archivo', system-ui, sans-serif;
+    --xs:11px; --sm:12px; --md:13px; --lg:16px; --xl:18px;
 
-    /* Glass surfaces */
-    --c-glass: rgba(255, 252, 246, 0.55);
-    --c-glass-strong: rgba(255, 252, 246, 0.80);
-    --c-glass-border: rgba(255, 255, 255, 0.65);
-    --c-glass-edge: rgba(120, 90, 60, 0.16);
-    --blur-glass: 28px;
+    --quick:.2s;                    /* hovers */
+    --medium:.45s;                  /* things that open, close or fade */
+    --slow:.8s;                     /* the logo travelling */
+    --ease:cubic-bezier(.4,0,.2,1);
 
-    /* Aero gradients */
-    --g-aurora:
-        radial-gradient(75% 60% at 18% 8%, rgba(255, 176, 102, 0.09), transparent 70%),
-        radial-gradient(65% 55% at 85% 18%, rgba(240, 145, 60, 0.06), transparent 70%),
-        radial-gradient(80% 65% at 50% 110%, rgba(208, 115, 41, 0.08), transparent 70%);
-    --g-gel: linear-gradient(180deg, var(--c-amber-bright) 0%, var(--c-amber) 45%,
-                             var(--c-amber-deep) 50%, var(--c-amber) 100%);
-    --g-spec: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%,
-                              rgba(255, 255, 255, 0.12) 46%, rgba(255, 255, 255, 0) 52%);
-    --g-shine: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+    --chip:36px;                    /* the height of every button */
+    --edge:20px;                    /* page margins */
+}
+html.dark { color-scheme:dark; --bg:#000; --ink:#f7f6f4; --dim:#a39e93; --line:#2b2926; --tape:#000; }
+@media (pointer:coarse) { :root { --chip:44px; } }
+@media (max-width:760px) { :root { --edge:14px; } }
 
-    /* Shadows */
-    --sh-float: 0 18px 50px rgba(140, 90, 40, 0.18), 0 4px 14px rgba(0, 0, 0, 0.06);
-    --sh-glow: 0 0 24px var(--c-amber-glow);
-    --sh-gloss: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+/* ── BASE ──────────────────────────────────────────── */
+*, *::before, *::after { box-sizing:border-box; }
+html, body { height:100dvh; margin:0; overflow:hidden; }
+body { background:var(--bg); color:var(--ink); font-family:var(--disp); -webkit-tap-highlight-color:transparent; }
+button { font:inherit; color:inherit; }
+a { color:inherit; }
+[hidden] { display:none !important; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-    /* Typography */
-    --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-    --fw-regular: 400;
-    --fw-bold: 700;
-    --fw-heavy: 800;
-    --fw-black: 900;
-    --ls-tight: -2px;
-    --ls-normal: 0.8px;
-    --ls-wide: 1.5px;
-    --ls-ultra: 2px;
-    --ls-mega: 3px;
+/* ── CHIPS — every button, and "← Home" ────────────── */
+.chip { display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:var(--chip); min-width:var(--chip); padding:0 13px;
+    border:1px solid var(--ink); border-radius:0; background:var(--bg); color:var(--ink);
+    font:700 var(--xs)/1 var(--mono); letter-spacing:1px; text-transform:uppercase;
+    text-decoration:none; white-space:nowrap; cursor:pointer;
+    transition:background var(--quick) var(--ease), color var(--quick) var(--ease), border-color var(--quick) var(--ease); }
+.chip.icon { width:var(--chip); padding:0; }
+.chip svg { width:16px; height:16px; flex-shrink:0; }
+@media (hover:hover) { .chip:hover { background:var(--ink); color:var(--bg); } }
+/* the ones that start the station */
+.chip.go { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+@media (hover:hover) { .chip.go:hover { background:var(--ink); border-color:var(--ink); color:var(--bg); } }
 
-    /* Spacing */
-    --sp-2: 2px;
-    --sp-4: 4px;
-    --sp-8: 8px;
-    --sp-12: 12px;
-    --sp-16: 16px;
-    --sp-24: 24px;
-    --sp-32: 32px;
+/* ── TOP BAR — home, TouchDesigner, bin ────────────── */
+.bar { flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:14px;
+    height:calc(var(--chip) + 20px); padding:0 var(--edge); border-bottom:1px solid var(--line); background:var(--bg); }
+.bar-right { display:flex; align-items:center; gap:14px; }
+.clock { font:700 var(--sm)/1 var(--mono); letter-spacing:1px; color:var(--dim); white-space:nowrap; }
 
-    /* Radii */
-    --r-sm: 8px;
-    --r-md: 12px;
-    --r-lg: 16px;
-    --r-xl: 24px;
-    --r-pill: 9999px;
+/* ── LIVE DOT ──────────────────────────────────────── */
+.dot { display:inline-block; width:8px; height:8px; flex-shrink:0; border-radius:50%; background:var(--dim); opacity:.6;
+    transition:background var(--medium) var(--ease); }
+.dot.on { background:var(--accent); opacity:1; animation:blink 1s steps(2) infinite alternate; }
+@keyframes blink { to { opacity:.25; } }
 
-    /* Timing */
-    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --ease-smooth: cubic-bezier(0.25, 1, 0.5, 1);
-    --ease-snappy: cubic-bezier(0.5, 0, 0.1, 1);
-    --dur-fast: 0.3s;
-    --dur-medium: 0.55s;
-    --dur-slow: 0.8s;
-    --dur-glacial: 1.2s;
-}
+/* ── THE MARK — graffiti logo + .fm / .tv / .td ────── */
+.mark { --w:200px; display:flex; align-items:flex-end; color:inherit; text-decoration:none; }
+.mark img { width:var(--w); height:auto; aspect-ratio:1200/322; display:block; view-transition-name:logo;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.28)); user-select:none; -webkit-user-drag:none; }
+/* a set width, so the mark doesn't shift when the font arrives */
+.mark span { width:calc(var(--w) * .235); margin:0 0 2% calc(var(--w) * -.035); white-space:nowrap;
+    font:900 calc(var(--w) * .138)/1 var(--disp); }
 
-/* ── DARK MODE TOKEN OVERRIDES ─────────────────────────────── */
-body.dark-mode {
-    /* Strict black. --c-bg-deep is for gradient stops only, never page bg. */
-    --c-bg: #000;
-    --c-bg-deep: #0a0703;
-    --c-text: #f4ede3;
-    --c-text-muted: #9a8d7c;
-    --c-text-inverse: #16100a;
-    --c-glass: rgba(18, 12, 6, 0.55);
-    --c-glass-strong: rgba(20, 13, 7, 0.84);
-    --c-glass-border: rgba(255, 176, 102, 0.22);
-    --c-glass-edge: rgba(255, 176, 102, 0.10);
-    --g-aurora:
-        radial-gradient(70% 55% at 15% 10%, rgba(208, 115, 41, 0.07), transparent 70%),
-        radial-gradient(60% 50% at 85% 20%, rgba(240, 145, 60, 0.05), transparent 70%),
-        radial-gradient(85% 65% at 50% 115%, rgba(143, 74, 20, 0.10), transparent 70%);
-    --g-spec: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%,
-                              rgba(255, 255, 255, 0.04) 46%, rgba(255, 255, 255, 0) 52%);
-    --sh-float: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 30px rgba(208, 115, 41, 0.10);
-    --sh-gloss: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
-}
+/* ── BETWEEN PAGES — one soft fade, the logo gliding across ── */
+/* Each page also has @view-transition inline at the top of its <head>: from a
+   linked file it can arrive too late, and then the browser skips the fade. */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration:var(--medium); animation-timing-function:var(--ease); }
 
-/* ── RESET & BASE ──────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; }
-
-html, body {
-    margin: 0;
-    padding: 0;
-    font-family: var(--font-primary);
-    background: var(--c-bg);
-    color: var(--c-text);
-    transition: background var(--dur-slow) ease, color var(--dur-slow) ease;
-}
-
-/* ── AURORA WASH LAYER ─────────────────────────────────────── */
-body::before {
-    content: '';
-    position: fixed;
-    inset: -10%;
-    z-index: 0;
-    pointer-events: none;
-    background: var(--g-aurora);
-    animation: aero-drift 40s ease-in-out infinite alternate;
-}
-
-/* ── NOISE / GRAIN TEXTURE OVERLAY ─────────────────────────── */
-body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 99999;
-    pointer-events: none;
-    opacity: 0.028;
-    mix-blend-mode: multiply;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 180px 180px;
-}
-body.dark-mode::after {
-    mix-blend-mode: screen;
-    opacity: 0.04;
-}
-
-/* ── AERO GLASS PANEL ──────────────────────────────────────── */
-/* Glass card with the classic Vista top-half specular sheen.   */
-.aero-panel {
-    position: relative;
-    background: var(--c-glass);
-    backdrop-filter: blur(var(--blur-glass)) saturate(160%);
-    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(160%);
-    border: 1px solid var(--c-glass-border);
-    outline: 1px solid var(--c-glass-edge);
-    box-shadow: var(--sh-float), var(--sh-gloss);
-    border-radius: var(--r-lg);
-}
-.aero-panel::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 50% 0;
-    background: var(--g-spec);
-    border-radius: inherit;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    pointer-events: none;
-}
-
-/* ── AERO GEL BUTTON ───────────────────────────────────────── */
-.aero-gel {
-    position: relative;
-    background: var(--g-gel);
-    color: #fff;
-    border: 1px solid var(--c-amber-deep);
-    border-radius: var(--r-pill);
-    box-shadow: var(--sh-gloss), 0 2px 10px rgba(143, 74, 20, 0.35);
-    cursor: pointer;
-    transition: box-shadow var(--dur-fast), transform var(--dur-fast) var(--ease-spring),
-                filter var(--dur-fast);
-    overflow: hidden;
-}
-.aero-gel::before {
-    content: '';
-    position: absolute;
-    inset: 1px 1px 55% 1px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.08));
-    border-radius: inherit;
-    border-bottom-left-radius: 40%;
-    border-bottom-right-radius: 40%;
-    pointer-events: none;
-}
-.aero-gel:hover {
-    box-shadow: var(--sh-gloss), var(--sh-glow);
-    filter: brightness(1.08);
-    transform: scale(1.05);
-}
-.aero-gel:active { transform: scale(0.95); }
-
-/* ── AERO STATUS ORB ───────────────────────────────────────── */
-/* Color via --dot-c, e.g. style="--dot-c:#4ade80"              */
-.aero-dot {
-    --dot-c: var(--c-amber-bright);
-    position: relative;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9), var(--dot-c) 45%,
-                color-mix(in srgb, var(--dot-c) 60%, #000) 100%);
-    box-shadow: 0 0 8px var(--dot-c), inset 0 -1px 2px rgba(0, 0, 0, 0.3);
-    flex-shrink: 0;
-}
-
-/* ── AERO RANGE SLIDER ─────────────────────────────────────── */
-.aero-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    height: 6px;
-    border-radius: var(--r-pill);
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.06));
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(255, 255, 255, 0.4);
-    outline: none;
-    cursor: pointer;
-}
-body.dark-mode .aero-slider {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.14));
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
-}
-.aero-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.95), var(--c-amber-bright) 40%, var(--c-amber-deep));
-    border: 1px solid var(--c-amber-deep);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 8px var(--c-amber-glow);
-    cursor: grab;
-    transition: transform var(--dur-fast) var(--ease-spring);
-}
-.aero-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
-.aero-slider::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.95), var(--c-amber-bright) 40%, var(--c-amber-deep));
-    border: 1px solid var(--c-amber-deep);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 8px var(--c-amber-glow);
-    cursor: grab;
-}
-
-/* ── SHARED NAVIGATION BAR ─────────────────────────────────── */
-.cuceu-nav {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--sp-12) var(--sp-24);
-    z-index: 100;
-}
-
-.cuceu-nav .nav-left,
-.cuceu-nav .nav-right {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-12);
-}
-
-/* ── BACK / PILL BUTTON ────────────────────────────────────── */
-.aero-pill,
-.back-pill {
-    position: relative;
-    color: var(--c-text);
-    text-decoration: none;
-    font-weight: var(--fw-black);
-    text-transform: uppercase;
-    font-size: 12px;
-    letter-spacing: var(--ls-wide);
-    border: 1px solid var(--c-glass-border);
-    outline: 1px solid var(--c-glass-edge);
-    padding: var(--sp-8) var(--sp-16);
-    border-radius: var(--r-pill);
-    background: var(--c-glass);
-    backdrop-filter: blur(12px) saturate(160%);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
-    box-shadow: var(--sh-gloss);
-    transition: background var(--dur-fast) var(--ease-spring),
-                color var(--dur-fast),
-                border-color var(--dur-fast),
-                box-shadow var(--dur-fast),
-                transform var(--dur-fast) var(--ease-spring);
-    white-space: nowrap;
-    overflow: hidden;
-}
-.aero-pill::before,
-.back-pill::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 50% 0;
-    background: var(--g-spec);
-    border-radius: inherit;
-    pointer-events: none;
-}
-.aero-pill:hover,
-.back-pill:hover {
-    background: var(--g-gel);
-    color: #fff;
-    border-color: var(--c-amber-deep);
-    box-shadow: var(--sh-gloss), var(--sh-glow);
-    transform: scale(1.04);
-}
-.aero-pill:active,
-.back-pill:active { transform: scale(0.96); }
-
-/* ── CLOCK DISPLAY ─────────────────────────────────────────── */
-.cuceu-clock {
-    font-size: clamp(11px, 1.3vw, 14px);
-    font-weight: var(--fw-black);
-    letter-spacing: var(--ls-wide);
-    text-transform: uppercase;
-    color: var(--c-text);
-    text-shadow: 0 0 8px rgba(255, 252, 246, 0.9),
-                 0 0 14px var(--c-amber-soft);
-    transition: color var(--dur-slow) ease,
-                text-shadow var(--dur-slow) ease;
-}
-body.dark-mode .cuceu-clock {
-    text-shadow: 0 0 8px rgba(0, 0, 0, 0.5),
-                 0 0 14px var(--c-amber-soft);
-}
-
-/* ── THEME TOGGLE BUTTON (Sun / Moon) ──────────────────────── */
-.theme-toggle {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--sp-4);
-    color: var(--c-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: color var(--dur-fast),
-                transform var(--dur-fast) var(--ease-spring);
-    opacity: 0.6;
-}
-.theme-toggle:hover {
-    color: var(--c-amber);
-    transform: scale(1.15);
-    opacity: 1;
-}
-.theme-toggle:active { transform: scale(0.9); }
-
-.theme-toggle .icon-sun,
-.theme-toggle .icon-moon {
-    width: 18px;
-    height: 18px;
-}
-.theme-toggle .icon-moon { display: none; }
-body.dark-mode .theme-toggle .icon-sun { display: none; }
-body.dark-mode .theme-toggle .icon-moon { display: block; }
-
-/* ── UNIFIED ANIMATION SYSTEM ──────────────────────────────── */
-@keyframes aero-rise-in {
-    0%   { opacity: 0; transform: translateY(16px); filter: blur(8px); }
-    100% { opacity: 1; transform: translateY(0);    filter: blur(0); }
-}
-@keyframes aero-rise-out {
-    0%   { opacity: 1; transform: translateY(0);    filter: blur(0); }
-    100% { opacity: 0; transform: translateY(16px); filter: blur(8px); }
-}
-@keyframes aero-drop-in {
-    0%   { opacity: 0; transform: translateY(-12px); }
-    100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes aero-drop-out {
-    0%   { opacity: 1; transform: translateY(0); }
-    100% { opacity: 0; transform: translateY(-12px); }
-}
-@keyframes aero-pop-in {
-    0%   { opacity: 0; transform: scale(0.96); }
-    100% { opacity: 1; transform: scale(1); }
-}
-@keyframes aero-pop-out {
-    0%   { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(0.96); }
-}
-@keyframes aero-slideup-in {
-    0%   { opacity: 0; transform: translateY(28px); }
-    100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes aero-slideup-out {
-    0%   { opacity: 1; transform: translateY(0); }
-    100% { opacity: 0; transform: translateY(28px); }
-}
-@keyframes aero-pulse {
-    0%, 100% { transform: scale(0.85); opacity: 0.7; }
-    50%      { transform: scale(1.25); opacity: 1; }
-}
-@keyframes aero-blink {
-    0%   { opacity: 0.35; transform: scale(0.85); }
-    100% { opacity: 1; transform: scale(1.15); }
-}
-@keyframes aero-shine {
-    0%   { background-position: -200% 0; }
-    100% { background-position: 300% 0; }
-}
-@keyframes aero-drift {
-    0%   { transform: translate(0, 0) scale(1); }
-    50%  { transform: translate(-2%, 1.5%) scale(1.06); }
-    100% { transform: translate(2%, -1.5%) scale(1.02); }
-}
-
-/* Entry utility classes — stagger via inline style="--d:.2s"   */
-.a-rise    { animation: aero-rise-in    var(--dur-medium) var(--ease-smooth) both; animation-delay: var(--d, 0s); }
-.a-drop    { animation: aero-drop-in    var(--dur-medium) var(--ease-smooth) both; animation-delay: var(--d, 0s); }
-.a-pop     { animation: aero-pop-in     var(--dur-medium) var(--ease-spring) both; animation-delay: var(--d, 0s); }
-.a-slideup { animation: aero-slideup-in var(--dur-medium) var(--ease-smooth) both; animation-delay: var(--d, 0s); }
-
-/* Exit state — applied automatically by CuceuTransitions       */
-body.is-exiting .a-rise    { animation: aero-rise-out    var(--dur-fast) var(--ease-smooth) forwards; }
-body.is-exiting .a-drop    { animation: aero-drop-out    var(--dur-fast) var(--ease-smooth) forwards; }
-body.is-exiting .a-pop     { animation: aero-pop-out     var(--dur-fast) var(--ease-smooth) forwards; }
-body.is-exiting .a-slideup { animation: aero-slideup-out var(--dur-fast) var(--ease-smooth) forwards; }
-body.is-exiting .cuceu-nav { animation: aero-drop-out    var(--dur-fast) var(--ease-smooth) forwards; }
-
-/* Legacy aliases (kept so unmigrated markup doesn't break)     */
-@keyframes fadeBlurIn {
-    0%   { opacity: 0; transform: translateY(12px); filter: blur(6px); }
-    100% { opacity: 1; transform: translateY(0);    filter: blur(0px); }
-}
-@keyframes fadeBlurOut {
-    0%   { opacity: 1; transform: translateY(0);    filter: blur(0px); }
-    100% { opacity: 0; transform: translateY(12px); filter: blur(6px); }
-}
-
-/* ── GENIE EFFECT (td + bin windows) ───────────────────────── */
-.genie-container {
-    transition: transform var(--dur-slow) var(--ease-spring),
-                opacity var(--dur-slow) var(--ease-smooth),
-                filter var(--dur-slow) var(--ease-smooth);
-    transform-origin: bottom right;
-}
-.genie-container.genie-state {
-    transform: scale(0.05) translate(40%, 40%);
-    opacity: 0;
-    filter: blur(10px);
-}
-
-/* ── REDUCED MOTION ────────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-    body::before { animation: none; }
-    .a-rise, .a-drop, .a-pop, .a-slideup,
-    body.is-exiting .a-rise, body.is-exiting .a-drop,
-    body.is-exiting .a-pop, body.is-exiting .a-slideup {
-        animation-duration: 0.01s;
-    }
-}
-
-/* ── MOBILE DEFAULTS ───────────────────────────────────────── */
-@media (max-width: 600px) {
-    .cuceu-nav { padding: 10px 16px; }
-    .aero-pill, .back-pill { padding: 6px 12px; font-size: 10px; }
-    .cuceu-clock { font-size: 11px; }
-    .mobile-hide { display: none !important; }
+/* ── REDUCED MOTION — still, not fast ──────────────── */
+@media (prefers-reduced-motion:reduce) {
+    *, *::before, *::after,
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+        animation:none !important; transition:none !important; }
 }
