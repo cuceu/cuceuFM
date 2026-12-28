@@ -2,523 +2,455 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <style>@view-transition{navigation:auto}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/shared.js?v=2"></script>
     <title>cuceu.td</title>
     <meta name="description" content="cuceu.td — TouchDesigner projects and visual experiments.">
     <link rel="icon" href="data:image/svg+xml,<svg viewBox=%220 0 100 100%22 xmlns=%22http://www.w3.org/2000/svg%22><rect x=%220%22 y=%220%22 width=%22100%22 height=%22100%22 fill=%22%23919c7d%22/><path d=%22M 50 0 L 50 100 M 0 50 L 100 50%22 stroke=%22%23111%22 stroke-width=%225%22/><path d=%22M 20 20 L 50 50 M 80 20 L 50 50 M 20 80 L 50 50 M 80 80 L 50 50%22 stroke=%22%23111%22 stroke-width=%225%22/><rect x=%2212%22 y=%2212%22 width=%2220%22 height=%2220%22 fill=%22%23111%22 /><rect x=%2268%22 y=%2212%22 width=%2220%22 height=%2220%22 fill=%22%23111%22 /><rect x=%2212%22 y=%2268%22 width=%2220%22 height=%2220%22 fill=%22%23111%22 /><rect x=%2268%22 y=%2268%22 width=%2220%22 height=%2220%22 fill=%22%23111%22 /><circle cx=%2250%22 cy=%2250%22 r=%2223%22 fill=%22%23ffffff%22 stroke=%22%23111%22 stroke-width=%225%22 /><rect x=%2243%22 y=%2243%22 width=%2214%22 height=%2214%22 fill=%22%23111%22 /></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- hold the first paint until the logo is there, so it can glide in -->
+    <link rel="expect" href="#brand" blocking="render">
+    <link rel="stylesheet" href="/shared.css?v=2">
     <style>
+        /* The editor window keeps TouchDesigner's own colours, light or dark. */
         :root {
-            --bg:#000; --ink:#f2f0eb; --dim:#6b6b6b; --line:#262626; --acid:#ff4d00;
-            --ease-smooth:cubic-bezier(.25,1,.5,1); --ease-snappy:cubic-bezier(.5,0,.1,1);
-            --mono:'Space Mono', ui-monospace, monospace; --disp:'Archivo', system-ui, sans-serif;
-        }
-        body:not(.dark-mode){ --bg:#f4f2ec; --ink:#14110d; --dim:#8a857a; --line:#d8d4ca; --acid:#f23c00; }
-        body { background:var(--bg); color:var(--ink); font-family:var(--disp); margin:0; transition:background .4s ease, color .4s ease; }
-        .cuceu-nav { display:flex; align-items:center; justify-content:space-between; padding:13px 24px; border-bottom:1px solid var(--line); flex-shrink:0; }
-        .cuceu-nav .back-pill { font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; border:1px solid var(--ink); padding:7px 13px; color:var(--ink); text-decoration:none; }
-        .cuceu-nav .back-pill:hover { background:var(--ink); color:var(--bg); }
-        .nav-right { display:flex; align-items:center; gap:16px; }
-        .cuceu-clock { font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:1px; color:var(--dim); white-space:nowrap; }
-        .theme-toggle { width:28px; height:28px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; }
-        .theme-toggle:hover { background:var(--ink); color:var(--bg); }
-        .theme-toggle .icon-sun { display:none; }
-        body.dark-mode .theme-toggle .icon-sun { display:block; }
-        body.dark-mode .theme-toggle .icon-moon { display:none; }
-        * { box-sizing: border-box; user-select: none; }
-
-        body, html {
-            width: 100%; height: 100%;
-            overflow: hidden;
+            --td-window:#1a1a1a; --td-frame:#3d3d3d; --td-bar:#2b2b2b; --td-path:#333; --td-edge:#111;
+            --td-grid:#222; --td-gridline:rgba(255,255,255,.04);
+            --td-node:#1e1e1e; --td-foot:#2a2a2a; --td-file:#555; --td-video:#7b4b8a;
+            --td-text:#d0d0d0; --td-dim:#a8a8a8; --td-wire:#8f8f8f; --td-time:#6aa8f0;
+            --td-button:#333; --td-button-on:#555;
         }
 
-        /* ── PAGE TRANSITION ─────────────────────────────── */
-        #page-transition-overlay {
-            position: fixed; inset: 0; background: var(--bg);
-            z-index: 99999; pointer-events: none; opacity: 1;
-            transition: opacity 0.4s var(--ease-smooth);
-        }
-        #page-transition-overlay.loaded { opacity: 0; }
+        body { display:flex; flex-direction:column; }
 
-        /* ── GENIE CONTAINER ─────────────────────────────── */
-        #app-container {
-            width: 100vw; height: 100dvh;
-            display: flex; flex-direction: column;
-            background-color: transparent;
-            transform-origin: 40% 100%;
-            transition: all 0.6s var(--ease-snappy);
-            transform: scale(1) translateY(0);
-            opacity: 1; border-radius: 0;
-            position: relative; overflow: hidden;
-        }
-        .genie-state {
-            transform: scale(0.05) translateY(50vh) !important;
-            opacity: 0 !important; border-radius: 100px !important;
+        /* ── LOGO ────────────────────────────────────── */
+        #brand { --w:clamp(226px, min(41vw, 84vh), 566px); flex-shrink:0; justify-content:center;
+            margin:clamp(14px, 4vh, 36px) auto clamp(10px, 2vh, 18px); }
+
+        /* ── THE EDITOR WINDOW ───────────────────────── */
+        .window { flex:1; min-height:0; display:flex; flex-direction:column; margin:0 var(--edge) var(--edge);
+            border:1px solid var(--td-frame); background:var(--td-window); color:var(--td-text);
+            user-select:none; -webkit-user-select:none; }
+        .menu, .path, .timeline { flex-shrink:0; display:flex; align-items:center; gap:15px; padding:0 15px;
+            font-size:var(--sm); white-space:nowrap; cursor:default; }
+        .menu { height:28px; background:var(--td-bar); border-bottom:1px solid var(--td-edge); }
+        .path { height:30px; background:var(--td-path); border-bottom:1px solid var(--td-edge); justify-content:space-between; }
+        .path .where { color:var(--td-dim); }
+        .path p { margin:0; }
+        .timeline { height:35px; gap:20px; background:var(--td-bar); border-top:1px solid var(--td-edge);
+            color:var(--td-dim); font:400 var(--xs)/1 var(--mono); }
+        .timeline svg { width:11px; height:11px; }
+        .timeline .time { color:var(--td-time); }
+
+        /* The view is three numbers. The grid and the projects both follow them, so
+           they always move together, and they can be eased like anything else. */
+        @property --x { syntax:'<length>'; inherits:true; initial-value:0px; }
+        @property --y { syntax:'<length>'; inherits:true; initial-value:0px; }
+        @property --s { syntax:'<number>'; inherits:true; initial-value:1; }
+        #editor { position:relative; flex:1; min-height:0; overflow:hidden; overflow:clip; touch-action:none; cursor:grab;
+            background:var(--td-grid) var(--x) var(--y) / calc(40px * var(--s)) calc(40px * var(--s));
+            background-image:linear-gradient(var(--td-gridline) 1px, transparent 1px),
+                             linear-gradient(90deg, var(--td-gridline) 1px, transparent 1px); }
+        #editor.dragging, #editor.dragging * { cursor:grabbing; }
+        #editor.glide { transition:--x var(--medium) var(--ease), --y var(--medium) var(--ease), --s var(--medium) var(--ease); }
+        #editor.glide.fast { transition-duration:var(--quick); }
+
+        /* ── THE PROJECTS ────────────────────────────── */
+        /* When there's no room, --k narrows the boxes and --v shortens the pictures.
+           The words always keep their size. */
+        #network { --k:1; --v:1; --video:calc(270px * var(--k)); --file:calc(140px * var(--k)); --gap:calc(70px * var(--k));
+            --between:calc(80px * var(--k)); --rows:calc(50px * var(--v)); --tall:calc(135px * var(--v)); --short:calc(70px * var(--v));
+            position:absolute; top:0; left:0; width:max-content; display:flex; gap:var(--between);
+            transform:translate(var(--x), var(--y)) scale(var(--s)); transform-origin:0 0; }
+        #network.stacked { flex-direction:column; gap:var(--rows); }
+        .project { display:flex; align-items:center; }
+        .wire { flex:none; width:var(--gap); height:calc(var(--gap) * .8); overflow:visible;
+            fill:none; stroke:var(--td-wire); stroke-width:2; }
+
+        .node { position:relative; flex:none; display:block; padding:0; border:1px solid #000; background:var(--td-node); color:#fff;
+            font:600 var(--xs)/1.4 var(--disp); text-align:left; text-decoration:none; cursor:pointer;
+            box-shadow:2px 2px 6px rgba(0,0,0,.4); -webkit-touch-callout:none;
+            transition:border-color var(--quick) var(--ease), transform var(--quick) var(--ease); }
+        .node.video { width:var(--video); }
+        .node.file { width:var(--file); }
+        .node:active { transform:scale(.98); }
+        .node > * { display:block; }
+        /* the plugs the wire runs between */
+        .node.video::after, .node.file::before { content:''; position:absolute; top:50%; translate:0 -50%;
+            width:min(8px, var(--gap) * .3); height:4px; background:var(--td-wire); }
+        .node.video::after { left:100%; }
+        .node.file::before { right:100%; }
+
+        .node .head { display:flex; align-items:flex-start; gap:6px; padding:3px 6px; background:var(--td-file); }
+        .node.video .head { background:var(--td-video); }
+        .node .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .node .head svg { flex:none; width:11px; height:11px; margin-top:2px; }
+        .node .picture { position:relative; height:var(--short); overflow:hidden; background:#000; }
+        .node.video .picture { height:var(--tall); }
+        .node img { width:100%; height:100%; object-fit:cover; display:block; opacity:0; transition:opacity var(--medium) var(--ease); }
+        .node img.in { opacity:1; }
+        .node .over { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:2px;
+            background:rgba(0,0,0,.4); font-size:var(--md); font-weight:900; line-height:1; letter-spacing:1px;
+            text-shadow:0 1px 6px #000; transition:background var(--quick) var(--ease); }
+        .node .over svg { width:26px; height:26px; filter:drop-shadow(0 1px 4px rgba(0,0,0,.8)); }
+        .node.file .over svg { width:20px; height:20px; }
+        .node .foot { padding:4px; background:var(--td-foot); color:var(--td-dim); text-align:center; line-height:1.35; }
+        .node .foot span { display:block; }
+        #network.tight .foot span { display:none; }      /* the smallest screens */
+        @media (hover:hover) {
+            .node:hover { border-color:#999; }
+            .node:hover .over { background:rgba(0,0,0,.1); }
         }
 
-        /* ── BRAND HEADER ────────────────────────────────── */
-        .brand-header {
-            background: transparent; padding: 24px 20px 18px;
-            display: flex; flex-direction: column; align-items: center;
-            position: relative; flex-shrink: 0;
-            margin-top: 20px;
+        /* ── THE PAD ─────────────────────────────────── */
+        #pad { position:absolute; right:20px; bottom:20px; display:grid; grid-template-columns:repeat(3, var(--chip)); gap:5px;
+            padding:10px; border:1px solid var(--td-frame); background:var(--td-window); box-shadow:0 10px 20px rgba(0,0,0,.5); cursor:default; }
+        #pad button { height:var(--chip); padding:0; border:1px solid var(--td-frame); background:var(--td-button); color:var(--td-text);
+            font:700 var(--xs)/1 var(--mono); display:grid; place-items:center; cursor:pointer;
+            transition:background var(--quick) var(--ease), color var(--quick) var(--ease); }
+        #pad svg { width:16px; height:16px; }
+        #pad .up { grid-column:2; }
+        #pad .left { grid-column:1; }
+        #pad .left svg { rotate:-90deg; }
+        #pad .right svg { rotate:90deg; }
+        #pad .down svg { rotate:180deg; }
+        #pad hr { grid-column:1 / -1; width:100%; height:1px; margin:4px 0; border:0; background:var(--td-frame); }
+        #pad button:active { background:var(--td-edge); }
+        @media (hover:hover) { #pad button:hover { background:var(--td-button-on); color:#fff; } }
+
+        .i { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+        /* ── THE VIDEO ───────────────────────────────── */
+        #player { position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0; border:0;
+            padding:calc(var(--chip) + 20px) var(--edge) var(--edge); background:rgba(0,0,0,.95);
+            opacity:0; transition:opacity var(--medium) var(--ease); }
+        #player[open] { display:grid; place-items:center; }
+        #player.in { opacity:1; }
+        #player::backdrop { background:none; }
+        /* the same spot as the light/dark button it covers */
+        #player .chip { position:absolute; top:10px; right:var(--edge); }
+        /* as big as its shape allows, and never under the close button */
+        .screen { --shape:1; --wide:calc(100vw - 2 * var(--edge)); --high:calc(100dvh - var(--chip) - 20px - var(--edge));
+            width:min(var(--wide), var(--high) * var(--shape)); aspect-ratio:var(--shape); background:#000; box-shadow:0 10px 30px rgba(0,0,0,.8); }
+        .screen iframe { display:block; width:100%; height:100%; border:0; opacity:0; transition:opacity var(--medium) var(--ease); }
+        .screen iframe.in { opacity:1; }
+        @media (orientation:landscape) {
+            #player { padding:var(--edge); }
+            .screen { --wide:calc(100vw - 2 * (var(--chip) + 2 * var(--edge))); --high:calc(100dvh - 2 * var(--edge)); }
         }
 
-        body.dark-mode .cuceu-header-img { filter: none; }
+        /* ── FIRST VISIT ─────────────────────────────── */
+        /* arriving through the page fade skips this */
+        html:not(.arrived) #brand, html:not(.arrived) .window { animation:arrive var(--medium) var(--ease) both; }
+        @keyframes arrive { from { opacity:0; transform:translateY(8px); } }
 
-        /* Logo group: PNG + .td text */
-        .logo-group {
-            display: flex; align-items: flex-end;
-            justify-content: center; margin-top: 8px;
+        /* ── PHONES, EITHER WAY UP ───────────────────── */
+        /* smaller boxes, and no pad: fingers do the same job */
+        @media (max-width:760px), (max-height:500px) {
+            #network { --video:calc(205px * var(--k)); --file:calc(116px * var(--k)); --gap:calc(17px * var(--k));
+                --between:calc(34px * var(--k)); --rows:calc(44px * var(--v)); --tall:calc(105px * var(--v)); --short:calc(64px * var(--v)); }
+            #pad { display:none; }
         }
-
-        /* cuceugrta.png replaces the old <h1>CUCEU</h1> */
-        .cuceu-header-img {
-            height: clamp(3.8rem, 11vw, 9.5rem);
-            width: auto; display: block;
-            user-select: none; -webkit-user-drag: none;
+        @media (max-width:760px) {
+            #brand { --w:clamp(179px, 37vw, 281px); }
+            .where, .timeline span:first-child { display:none; }
+            /* room for the whole title */
+            #network:not(.tight) .node.video .name { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
         }
-
-        /* .td text pulled close to the PNG */
-        .td-text {
-            font-family: var(--mono); font-weight: 700;
-            font-size: clamp(1.1rem, 2.6vw, 2rem);
-            color: var(--ink); letter-spacing: 0;
-            margin-left: 4px; margin-bottom: 8px;
+        /* held sideways, the logo moves into the top bar and the projects get the height */
+        @media (max-height:500px) {
+            .bar { height:calc(var(--chip) + 8px); }
+            #brand { --w:112px; position:absolute; top:calc((var(--chip) + 8px - 30px) / 2); left:50%; translate:-50% 0; margin:0; }
+            .window { margin-top:8px; }
+            #player .chip { top:4px; }
         }
-
-        /* ── TOUCHDESIGNER WINDOW ────────────────────────── */
-        /* Aero glass shell around the (intentionally un-Aero) TD UI */
-        .td-window {
-            flex-grow: 1; margin: 0 28px 28px;
-            border-radius: 16px; background: #1a1a1a; color: #d0d0d0;
-            display: flex; flex-direction: column; overflow: hidden;
-            border: 1px solid #3d3d3d;
-            position: relative;
-        }
-        .top-bar {
-            background: #2b2b2b; height: 28px;
-            display: flex; align-items: center; padding: 0 15px;
-            font-size: 12px; border-bottom: 1px solid #111; z-index: 20;
-        }
-        .menu-items span { margin-right: 15px; cursor: pointer; }
-        .menu-items span:hover { color: #fff; }
-        .path-bar {
-            background: #333; height: 30px;
-            display: flex; align-items: center; padding: 0 15px;
-            font-size: 12px; border-bottom: 1px solid #111; color: #aaa; z-index: 20;
-        }
-
-        /* Grid editor */
-        .network-editor {
-            flex-grow: 1; position: relative; background: #222;
-            background-image:
-                linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
-            background-size: 40px 40px; cursor: crosshair;
-            overflow: hidden; touch-action: none;
-            animation: gridDrift 60s linear infinite;
-        }
-        @keyframes gridDrift {
-            0% { background-position: 0 0; }
-            100% { background-position: -40px -40px; }
-        }
-        #network-canvas { position: absolute; top:0; left:0; width:0; height:0; transform-origin: 0 0; }
-        #wire-layer { position: absolute; top:0; left:0; width:2000px; height:2000px; pointer-events: none; z-index:1; overflow:visible; }
-
-        /* Nav controls */
-        .nav-controls {
-            position: absolute; bottom: 20px; right: 20px;
-            display: flex; flex-direction: column; gap: 5px;
-            background: rgba(20,20,20,0.8); backdrop-filter: blur(5px);
-            padding: 10px; border-radius: 8px; border: 1px solid #333;
-            z-index: 100; box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-        }
-        .nav-row { display: flex; justify-content: center; gap: 5px; }
-        .nav-btn {
-            width: 32px; height: 32px; background: #333; color: #aaa;
-            border: 1px solid #444; border-radius: 4px;
-            cursor: pointer; font-size: 14px; font-weight: bold;
-            display: flex; align-items: center; justify-content: center;
-            transition: all 0.1s;
-        }
-        .nav-btn:hover { background: #555; color: #fff; }
-        .nav-btn:active { background: #111; transform: scale(0.95); }
-        .nav-divider { width: 100%; height: 1px; background: #444; margin: 4px 0; }
-
-        /* Nodes */
-        .td-node {
-            position: absolute; background: #1e1e1e; border: 1px solid #000;
-            border-radius: 2px; box-shadow: 2px 2px 6px rgba(0,0,0,0.4);
-            cursor: pointer; z-index: 5;
-        }
-        .td-node:hover { border-color: #999; }
-        .td-node:active { transform: scale(0.98); }
-
-        /* Positions are relative to each other; fitView() centres the whole
-           network in the editor. --x2/--y2 place project 2: beside project 1,
-           or under it when .stacked. */
-        #network-canvas { --project:270px; --download:140px; --gap:70px; --drop:36px; --x2:560px; --y2:0px; }
-        #network-canvas.stacked { --x2:0px; --y2:240px; }
-        #project-node    { width: var(--project);  left: 0; top: 0; }
-        #download-node   { width: var(--download); left: calc(var(--project) + var(--gap)); top: var(--drop); }
-        #project-node-2  { width: var(--project);  left: var(--x2); top: var(--y2); }
-        #download-node-2 { width: var(--download); left: calc(var(--x2) + var(--project) + var(--gap)); top: calc(var(--y2) + var(--drop)); }
-
-        .node-header-top  { background: #7b4b8a; color: #fff; padding: 3px 6px; font-size: 11px; font-weight: 600; display: flex; justify-content: space-between; overflow: hidden; white-space: nowrap; }
-        .node-header-comp { background: #555;     color: #fff; padding: 3px 6px; font-size: 10px; font-weight: 600; display: flex; justify-content: space-between; overflow: hidden; white-space: nowrap; }
-
-        .node-fullname-tooltip {
-            position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
-            background: rgba(0,0,0,0.85); color: #fff; border: 1px solid #444;
-            padding: 6px 10px; border-radius: 4px; font-size: 11px; font-weight: bold;
-            white-space: nowrap; opacity: 0; pointer-events: none;
-            transition: opacity 0.2s ease, transform 0.2s ease; z-index: 100;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-        .td-node:hover .node-fullname-tooltip { opacity: 1; transform: translateX(-50%) translateY(-5px); }
-
-        .node-viewer { background: #000; background-size: cover; background-position: center; position: relative; overflow: hidden; }
-        #project-node  .node-viewer, #project-node-2  .node-viewer { height: 135px; }
-        #download-node .node-viewer, #download-node-2 .node-viewer { height: 70px; }
-
-        .play-overlay, .dl-overlay {
-            position: absolute; inset: 0; background: rgba(0,0,0,0.4);
-            display: flex; align-items: center; justify-content: center;
-            color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.8);
-            transition: background 0.2s;
-        }
-        .dl-overlay { flex-direction: column; gap: 0; }
-        .td-node:hover .play-overlay, .td-node:hover .dl-overlay { background: rgba(0,0,0,0.1); }
-        .play-overlay span { font-size: 24px; }
-        .dl-overlay span:first-child { font-size: 20px; }
-        .dl-overlay span:last-child  { font-size: 14px; font-weight: 900; letter-spacing: 1px; }
-
-        .node-footer { padding: 4px; font-size: 10px; color: #888; background: #2a2a2a; text-align: center; line-height: 1.3; }
-        .format-text { color: #555; font-size: 9px; }
-
-        .plug { position: absolute; width: 8px; height: 4px; background: #888; }
-        .plug-out { top: 50%; right: -8px; transform: translateY(-50%); border-radius: 0 2px 2px 0; }
-        .plug-in  { top: 50%; left: -8px;  transform: translateY(-50%); border-radius: 2px 0 0 2px; }
-
-        .timeline {
-            height: 35px; background: #2b2b2b; border-top: 1px solid #111;
-            display: flex; align-items: center; padding: 0 15px;
-            font-size: 11px; font-family: monospace; color: #888; z-index: 20;
-        }
-        .timeline span { margin-right: 20px; }
-        .play-btn { color: #d0d0d0; font-size: 16px; cursor: pointer; }
-
-        /* Video modal */
-        .video-modal {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.95);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s;
-        }
-        .video-modal.active { opacity: 1; pointer-events: auto; }
-        .video-container { position: relative; height: 92vh; aspect-ratio: 9/16; width: auto; max-width: 95vw; }
-        .video-container iframe { width: 100%; height: 100%; border: none; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
-        .close-hint { position: absolute; top: -30px; width: 100%; text-align: center; color: #aaa; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-        a { text-decoration: none; color: inherit; }
-
-        /* ── MOBILE ──────────────────────────────────────── */
-        @media (max-width: 768px) {
-            .brand-header { margin-top: 8px; padding: 14px 16px 10px; }
-            .cuceu-header-img { height: clamp(3rem, 10vw, 5rem); }
-            .td-text { font-size: clamp(1.2rem, 4vw, 2.5rem); margin-left: -12px; }
-            .td-window { margin: 0 10px 10px; }
-        }
-        /* Phones, either way up: smaller nodes, both projects in view, no panning needed */
-        @media (max-width: 768px), (max-height: 500px) {
-            #network-canvas { --project:205px; --download:116px; --gap:17px; --drop:46px; --x2:372px; }
-            #network-canvas.stacked { --x2:0px; --y2:212px; }
-            #project-node .node-viewer, #project-node-2 .node-viewer { height: 105px; }
-            #download-node .node-viewer, #download-node-2 .node-viewer { height: 64px; }
-            /* The pan/zoom pad covered a node on small screens — drop it (touch-drag still pans) */
-            .nav-controls { display: none; }
-        }
-        /* Phones held sideways: the logo moves into the header row, so the projects get the height */
-        @media (max-height: 500px) {
-            .cuceu-nav { padding: 8px 16px; }
-            .brand-header { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 49px; margin: 0; padding: 0; justify-content: center; }
-            .logo-group { margin-top: 0; }
-            .cuceu-header-img { height: 30px; }
-            .td-text { font-size: 1rem; margin: 0 0 2px 2px; }
-            .td-window { margin: 8px 10px 10px; }
-        }
+        @media (max-height:500px) and (max-width:374px) { .clock { display:none; } }     /* no room beside the logo */
     </style>
 </head>
 <body>
+    <!-- icons, drawn once and reused below -->
+    <svg hidden>
+        <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.5v17L20.5 12z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v13M6 10.5l6 6 6-6M4 21h16"/></symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+        <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+        <symbol id="cable" viewBox="0 0 100 80"><path d="M0 40C40 90 60 90 100 40" vector-effect="non-scaling-stroke"/></symbol>
+    </svg>
 
-    <div id="page-transition-overlay"></div>
+    <header class="bar">
+        <a class="chip" href="/">← Home</a>
+        <div class="bar-right">
+            <span class="clock"></span>
+            <button class="chip icon" data-theme-toggle></button>
+        </div>
+    </header>
 
-    <div id="app-container" class="genie-state">
-        <div class="cuceu-nav a-drop" style="--d:.5s">
-            <div class="nav-left">
-                <a href="/" class="back-pill internal-link">← Home</a>
-            </div>
-            <div class="nav-right">
-                <span class="cuceu-clock cuceu-clock-text">MONDAY | 12:00 AM</span>
-                <button class="theme-toggle" id="theme-toggle-btn" aria-label="Toggle Theme">
-                    <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                    <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                </button>
-            </div>
+    <h1 class="mark" id="brand"><img src="/cuceugrta.webp" alt="CUCEU"><span>.td</span></h1>
+
+    <main class="window">
+        <!-- the menu and the timeline are only there for the look of it -->
+        <div class="menu" aria-hidden="true"><span>File</span><span>Edit</span><span>Dialogs</span><span>View</span><span>Window</span><span>Help</span></div>
+        <div class="path">
+            <span class="where" aria-hidden="true">CUCEU/Projects/TouchDesigner</span>
+            <p>Watch the video or download the project</p>
         </div>
 
-        <div class="brand-header">
-
-            <div class="logo-group a-rise">
-                <!-- cuceugrta.png replaces the old plain text heading -->
-                <img src="cuceugrta.png" alt="CUCEU" class="cuceu-header-img">
-                <span class="td-text">.td</span>
-            </div>
-        </div>
-
-        <div class="td-window a-rise" style="--d:.2s">
-            <div class="top-bar">
-                <div class="menu-items">
-                    <span>File</span><span>Edit</span><span>Dialogs</span><span>View</span><span>Window</span><span>Help</span>
-                </div>
-            </div>
-            <div class="path-bar">CUCEU/Projects/TouchDesigner</div>
-
-            <div class="network-editor" id="network-editor">
-
-                <div class="nav-controls" onmousedown="event.stopPropagation();" ontouchstart="event.stopPropagation();">
-                    <div class="nav-row"><button class="nav-btn" onclick="panView(0,50)">▲</button></div>
-                    <div class="nav-row">
-                        <button class="nav-btn" onclick="panView(50,0)">◀</button>
-                        <button class="nav-btn" onclick="panView(0,-50)">▼</button>
-                        <button class="nav-btn" onclick="panView(-50,0)">▶</button>
-                    </div>
-                    <div class="nav-divider"></div>
-                    <div class="nav-row">
-                        <button class="nav-btn" onclick="zoomView(0.1)">+</button>
-                        <button class="nav-btn" onclick="zoomView(-0.1)">-</button>
-                    </div>
-                </div>
-
-                <div id="network-canvas">
-                    <svg id="wire-layer">
-                        <path id="wire-path-1" stroke="#a0a0a0" stroke-width="2" fill="none" opacity="0.6"/>
-                        <path id="wire-path-2" stroke="#a0a0a0" stroke-width="2" fill="none" opacity="0.6"/>
-                    </svg>
-
-                    <!-- Project 1 -->
-                    <div class="td-node video-node" id="project-node" data-video-src="https://player.vimeo.com/video/1192984118?title=0&byline=0&portrait=0&autoplay=1">
-                        <div class="node-fullname-tooltip">Sully - Model Collapse Visualiser</div>
-                        <div class="node-header-top"><span style="text-overflow:ellipsis;overflow:hidden">Sully-Model Collapse...</span><span>✖</span></div>
-                        <div class="node-viewer" style="background-image:url('sullyjpeg.jpg')">
-                            <div class="play-overlay"><span>▶</span></div>
-                        </div>
-                        <div class="node-footer">1080 x 1920<br><span class="format-text">MOV / H.264</span></div>
-                        <div class="plug plug-out" id="plug-out-1"></div>
-                    </div>
-
-                    <a href="Sully -Model Collapse Visualiser.toe" download>
-                        <div class="td-node" id="download-node">
-                            <div class="node-fullname-tooltip">Sully - Model Collapse Visualiser.toe</div>
-                            <div class="node-header-comp"><span style="text-overflow:ellipsis;overflow:hidden">Sully -Model Collapse...</span><span>↓</span></div>
-                            <div class="node-viewer" style="background-image:url('sullyjpeg.jpg')">
-                                <div class="dl-overlay"><span>⬇</span><span>.TOE</span></div>
-                            </div>
-                            <div class="node-footer" style="font-size:8px">Download<br><span class="format-text">.TOE FILE</span></div>
-                            <div class="plug plug-in" id="plug-in-1"></div>
-                        </div>
+        <div id="editor">
+            <div id="network">
+                <article class="project" aria-label="Sully - Model Collapse Visualiser">
+                    <button class="node video" data-video="1192984118" data-shape="0.5625" aria-label="Watch Sully - Model Collapse Visualiser">
+                        <span class="head"><span class="name">Sully - Model Collapse Visualiser</span><svg class="i" aria-hidden="true"><use href="#play"/></svg></span>
+                        <span class="picture"><img src="sully.webp" alt=""><span class="over"><svg class="i" aria-hidden="true"><use href="#play"/></svg></span></span>
+                        <span class="foot">1080 x 1920<span>MOV / H.264</span></span>
+                    </button>
+                    <svg class="wire" viewBox="0 0 100 80" aria-hidden="true"><use href="#cable"/></svg>
+                    <a class="node file" href="Sully -Model Collapse Visualiser.toe" download aria-label="Download Sully - Model Collapse Visualiser, .TOE file">
+                        <span class="head"><span class="name">Sully - Model Collapse Visualiser</span><svg class="i" aria-hidden="true"><use href="#save"/></svg></span>
+                        <span class="picture"><img src="sully.webp" alt=""><span class="over"><svg class="i" aria-hidden="true"><use href="#save"/></svg>.TOE</span></span>
+                        <span class="foot">Download<span>.TOE file</span></span>
                     </a>
+                </article>
 
-                    <!-- Project 2 -->
-                    <div class="td-node video-node" id="project-node-2" data-video-src="https://player.vimeo.com/video/1193012409?title=0&byline=0&portrait=0&autoplay=1">
-                        <div class="node-fullname-tooltip">Printesa De Aur - Poate Lyric Music Video</div>
-                        <div class="node-header-top"><span style="text-overflow:ellipsis;overflow:hidden">Printesa De Aur...</span><span>✖</span></div>
-                        <div class="node-viewer" style="background-image:url('poatejpeg.jpg')">
-                            <div class="play-overlay"><span>▶</span></div>
-                        </div>
-                        <div class="node-footer">1080 x 1920<br><span class="format-text">MOV / H.264</span></div>
-                        <div class="plug plug-out" id="plug-out-2"></div>
-                    </div>
-
-                    <a href="Printesa De Aur - Poate Lyric Music Video.toe" download>
-                        <div class="td-node" id="download-node-2">
-                            <div class="node-fullname-tooltip">Printesa De Aur - Poate Lyric Music Video.toe</div>
-                            <div class="node-header-comp"><span style="text-overflow:ellipsis;overflow:hidden">Printesa De Aur...</span><span>↓</span></div>
-                            <div class="node-viewer" style="background-image:url('poatejpeg.jpg')">
-                                <div class="dl-overlay"><span>⬇</span><span>.TOE</span></div>
-                            </div>
-                            <div class="node-footer" style="font-size:8px">Download<br><span class="format-text">.TOE FILE</span></div>
-                            <div class="plug plug-in" id="plug-in-2"></div>
-                        </div>
+                <article class="project" aria-label="Printesa De Aur - Poate Lyric Music Video">
+                    <button class="node video" data-video="1193012409" data-shape="1" aria-label="Watch Printesa De Aur - Poate Lyric Music Video">
+                        <span class="head"><span class="name">Printesa De Aur - Poate Lyric Music Video</span><svg class="i" aria-hidden="true"><use href="#play"/></svg></span>
+                        <span class="picture"><img src="poate.webp" alt=""><span class="over"><svg class="i" aria-hidden="true"><use href="#play"/></svg></span></span>
+                        <span class="foot">1080 x 1080<span>MOV / H.264</span></span>
+                    </button>
+                    <svg class="wire" viewBox="0 0 100 80" aria-hidden="true"><use href="#cable"/></svg>
+                    <a class="node file" href="Printesa De Aur - Poate Lyric Music Video.toe" download aria-label="Download Printesa De Aur - Poate Lyric Music Video, .TOE file">
+                        <span class="head"><span class="name">Printesa De Aur - Poate Lyric Music Video</span><svg class="i" aria-hidden="true"><use href="#save"/></svg></span>
+                        <span class="picture"><img src="poate.webp" alt=""><span class="over"><svg class="i" aria-hidden="true"><use href="#save"/></svg>.TOE</span></span>
+                        <span class="foot">Download<span>.TOE file</span></span>
                     </a>
-                </div>
+                </article>
             </div>
 
-            <div class="timeline">
-                <span>Start: 1</span><span>End: 600</span>
-                <span class="play-btn">▶</span>
-                <span>FPS: 60</span>
-                <span style="color:#4a90e2">00:00:00:00</span>
-            </div>
-        </div>
-
-        <div class="video-modal" id="video-overlay">
-            <div class="video-container">
-                <div class="close-hint">Click anywhere outside to close</div>
+            <div id="pad" role="group" aria-label="Move around">
+                <button class="up" data-pan="0 1" aria-label="Look up"><svg class="i" aria-hidden="true"><use href="#arrow"/></svg></button>
+                <button class="left" data-pan="1 0" aria-label="Look left"><svg class="i" aria-hidden="true"><use href="#arrow"/></svg></button>
+                <button class="down" data-pan="0 -1" aria-label="Look down"><svg class="i" aria-hidden="true"><use href="#arrow"/></svg></button>
+                <button class="right" data-pan="-1 0" aria-label="Look right"><svg class="i" aria-hidden="true"><use href="#arrow"/></svg></button>
+                <hr>
+                <button data-zoom="0.8" aria-label="Zoom out"><svg class="i" aria-hidden="true"><use href="#minus"/></svg></button>
+                <button data-fit aria-label="Fit both projects in view">Fit</button>
+                <button data-zoom="1.25" aria-label="Zoom in"><svg class="i" aria-hidden="true"><use href="#plus"/></svg></button>
             </div>
         </div>
-    </div>
 
-    <script src="../shared.js"></script>
+        <div class="timeline" aria-hidden="true"><span>Start: 1</span><span>End: 600</span><svg class="i"><use href="#play"/></svg><span>FPS: 60</span><span class="time">00:00:00:00</span></div>
+    </main>
+
+    <dialog id="player">
+        <button class="chip icon" aria-label="Close the video"><svg class="i" aria-hidden="true"><use href="#cross"/></svg></button>
+        <div class="screen"></div>
+    </dialog>
+
     <script>
-        // ── INIT ─────────────────────────────────────────────────────
-        document.addEventListener('DOMContentLoaded', () => {
-            CuceuTheme.bindToggle(document.getElementById('theme-toggle-btn'));
+        'use strict';
+        const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
+
+        // ── PICTURES — fade in when they've loaded ───────────────────
+        document.querySelectorAll('.node img').forEach(img => {
+            const show = () => img.classList.add('in');
+            if (img.complete) show(); else img.addEventListener('load', show);
         });
 
-        // ── GENIE ENTRANCE & EXIT ────────────────────────────────────
-        document.addEventListener('DOMContentLoaded', () => {
-            const overlay = document.getElementById('page-transition-overlay');
-            requestAnimationFrame(() => overlay.classList.add('loaded'));
-            setTimeout(() => document.getElementById('app-container').classList.remove('genie-state'), 50);
+        // ── THE VIEW — where the network is, and how big ─────────────
+        const editor = document.getElementById('editor'), network = document.getElementById('network'), pad = document.getElementById('pad');
+        const view = { x: 0, y: 0, s: 1 };
+        let fit = view;                       // the view with both projects in it
+        const rightEdge = () => pad.offsetWidth ? pad.offsetLeft : editor.clientWidth;      // nothing hides behind the pad
 
-            // Override shared transitions for genie exit
-            document.querySelectorAll('.internal-link').forEach(link => {
-                const clone = link.cloneNode(true);
-                link.replaceWith(clone);
-            });
-            document.querySelectorAll('.internal-link').forEach(link => {
-                link.addEventListener('click', e => {
-                    e.preventDefault();
-                    document.body.classList.add('is-exiting');
-                    setTimeout(() => document.getElementById('app-container').classList.add('genie-state'), 300);
-                    setTimeout(() => window.location.assign(link.href), 850);
-                });
-            });
-        });
-
-        window.addEventListener('pageshow', e => {
-            if (e.persisted) {
-                document.body.classList.remove('is-exiting');
-                document.getElementById('page-transition-overlay').classList.add('loaded');
-                document.getElementById('app-container').classList.remove('genie-state');
-            }
-        });
-
-        // ── VIDEO MODAL ──────────────────────────────────────────────
-        const videoNodes = document.querySelectorAll('.video-node');
-        const overlay    = document.getElementById('video-overlay');
-        let player = null;   // only exists while open: an emptied iframe would leave a step for Back to replay, unseen
-
-        videoNodes.forEach(node => {
-            node.addEventListener('click', () => {
-                player = document.createElement('iframe');
-                player.allow = 'autoplay;fullscreen;picture-in-picture';
-                player.allowFullscreen = true;
-                player.src = node.dataset.videoSrc;
-                overlay.querySelector('.video-container').append(player);
-                overlay.classList.add('active');
-            });
-        });
-        overlay.addEventListener('click', e => {
-            if (e.target.closest('.video-container')) return;
-            overlay.classList.remove('active');
-            player?.remove(); player = null;
-        });
-
-        // ── NETWORK PAN / ZOOM ───────────────────────────────────────
-        const editor = document.getElementById('network-editor');
-        const canvas = document.getElementById('network-canvas');
-        let panX = 0, panY = 0, scale = 1, isDragging = false, startX, startY;
-
-        function updateTransform() {
-            canvas.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
-            // Grid drift animation requires background-position to be animated via CSS,
-            // so we don't override it here for pan. Instead, we could use CSS variables:
-            editor.style.setProperty('--pan-x', `${panX}px`);
-            editor.style.setProperty('--pan-y', `${panY}px`);
-            // Actually, we can just let it drift visually and not strictly bind it to panX/Y
-            // to preserve the CSS animation.
-            editor.style.backgroundSize = `${40*scale}px ${40*scale}px`;
-            drawWires();
+        /* Go to a view: at once while a finger or the mouse is leading, or gliding.
+           Part of the network always stays in sight, so nobody gets lost. */
+        function show(to, glide = '') {
+            const w = network.offsetWidth * to.s, h = network.offsetHeight * to.s, keep = 96 * Math.max(1, to.s);
+            const keepX = Math.min(keep, w / 2), keepY = Math.min(keep, h / 2);
+            view.s = to.s;
+            view.x = clamp(to.x, keepX - w, rightEdge() - keepX);
+            view.y = clamp(to.y, keepY - h, editor.clientHeight - keepY);
+            editor.classList.toggle('glide', !!glide);
+            editor.classList.toggle('fast', glide === 'fast');
+            editor.style.setProperty('--x', `${view.x}px`);
+            editor.style.setProperty('--y', `${view.y}px`);
+            editor.style.setProperty('--s', view.s);
         }
 
-        window.panView  = (dx, dy)  => { panX += dx; panY += dy; updateTransform(); };
-        window.zoomView = delta => { scale = Math.max(0.3, Math.min(scale + delta, 3)); updateTransform(); };
+        /* Stop a glide where it has got to, so taking hold of it never makes it jump. */
+        function hold() {
+            if (!editor.classList.contains('glide')) return;
+            const now = getComputedStyle(editor), at = p => parseFloat(now.getPropertyValue(p));
+            show({ x: at('--x'), y: at('--y'), s: at('--s') });
+        }
 
-        editor.addEventListener('mousedown', e => {
-            if (e.target.closest('.td-node')) return;
-            isDragging = true; startX = e.clientX - panX; startY = e.clientY - panY;
-            editor.style.cursor = 'grabbing';
-        });
-        window.addEventListener('mousemove', e => {
-            if (!isDragging) return;
-            panX = e.clientX - startX; panY = e.clientY - startY; updateTransform();
-        });
-        window.addEventListener('mouseup', () => { isDragging = false; editor.style.cursor = 'crosshair'; });
+        /* Zoom, keeping the point (x, y) of the editor where it is. */
+        function zoomAt(x, y, by, glide) {
+            const s = clamp(view.s * by, .5, 3), r = s / view.s;
+            show({ s, x: x - (x - view.x) * r, y: y - (y - view.y) * r }, glide);
+        }
 
-        editor.addEventListener('touchstart', e => {
-            if (e.target.closest('.td-node')) return;
-            if (e.touches.length === 1) { isDragging = true; startX = e.touches[0].clientX - panX; startY = e.touches[0].clientY - panY; }
+        // ── FIT — both projects in view at every size ────────────────
+        /* The biggest boxes that fit in `room` for one arrangement: as wide as they
+           can be, then as tall as they can be. */
+        function measure({ stacked, tight }, room) {
+            const W = editor.clientWidth, H = editor.clientHeight, m = Math.min(24, W * .03, H * .06);
+            network.classList.toggle('stacked', stacked);
+            network.classList.toggle('tight', tight);
+            const biggest = (name, top, fits) => {
+                const ok = n => { network.style.setProperty(name, n); return fits(); };
+                if (ok(top)) return top;
+                let low = .5;
+                for (let i = 0, high = top; i < 7; i++) { const n = (low + high) / 2; if (ok(n)) low = n; else high = n; }
+                ok(low);
+                return low;
+            };
+            const k = biggest('--k', 1, () => network.offsetWidth <= room - 2 * m);
+            const v = biggest('--v', k, () => network.offsetHeight <= H - 2 * m);
+            const w = network.offsetWidth, h = network.offsetHeight;
+            const s = Math.min(1, (room - 2 * m) / w, (H - 2 * m) / h);     // only for a really tiny window
+            const x = Math.min((W - w * s) / 2, room - m - w * s), y = (H - h * s) / 2;
+            return { stacked, tight, k, v, s, x: Math.round(x), y: Math.round(y), size: k * v * s * s * (tight ? .85 : 1),
+                underPad: pad.offsetWidth && x + w * s > pad.offsetLeft - m && y + h * s > pad.offsetTop - m };
+        }
+        /* Side by side or stacked, with every line or just the main ones, whichever
+           shows the projects biggest, and always clear of the pad. */
+        function fitView() {
+            const best = [{}, { stacked: true }, { tight: true }, { stacked: true, tight: true }].map(({ stacked = false, tight = false }) => {
+                const free = measure({ stacked, tight }, editor.clientWidth);
+                return free.underPad ? measure({ stacked, tight }, pad.offsetLeft) : free;
+            }).reduce((a, b) => b.size > a.size ? b : a);
+            network.classList.toggle('stacked', best.stacked);
+            network.classList.toggle('tight', best.tight);
+            network.style.setProperty('--k', best.k);
+            network.style.setProperty('--v', best.v);
+            fit = { x: best.x, y: best.y, s: best.s };
+            show(fit);
+            regrip();
+        }
+        new ResizeObserver(fitView).observe(editor);
+
+        // ── DRAG AND PINCH ───────────────────────────────────────────
+        const fingers = new Map();            // what's pressing the editor: id → where
+        let from = null, dragging = false, pressed = null, lastTap = null;
+        const where = e => { const r = editor.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+        /* the middle of the fingers, and how far apart they are */
+        function grip() {
+            const [a, b = a] = [...fingers.values()];
+            return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+        }
+        function take() { hold(); from = { ...grip(), view: { ...view } }; }
+        /* the view changed under a drag (the wheel, a turned phone): carry on from here */
+        function regrip() { if (fingers.size) from = { ...grip(), view: { ...view } }; }
+
+        editor.addEventListener('pointerdown', e => {
+            if (e.button || e.target.closest('#pad')) return;
+            if (!fingers.size) { dragging = false; pressed = e.target.closest('.node'); }
+            fingers.set(e.pointerId, where(e));
+            take();
         });
-        window.addEventListener('touchmove', e => {
-            if (isDragging && e.touches.length === 1) { panX = e.touches[0].clientX - startX; panY = e.touches[0].clientY - startY; updateTransform(); }
+        window.addEventListener('pointermove', e => {
+            if (!fingers.has(e.pointerId)) return;
+            if (e.pointerType === 'mouse' && !e.buttons) return letGo(e);    // released outside the window
+            fingers.set(e.pointerId, where(e));
+            const now = grip();
+            if (!dragging) {
+                // a few pixels of wobble is still a click
+                if (fingers.size === 1 && Math.hypot(now.x - from.x, now.y - from.y) < 6) return;
+                dragging = true;
+                editor.classList.add('dragging');
+                if (fingers.size === 1) return take();       // start from here, not from the wobble
+            }
+            const s = clamp(from.view.s * (from.d ? now.d / from.d : 1), .5, 3), r = s / from.view.s;
+            show({ s, x: now.x - (from.x - from.view.x) * r, y: now.y - (from.y - from.view.y) * r });
         });
-        window.addEventListener('touchend', () => isDragging = false);
+        function letGo(e) {
+            if (!fingers.delete(e.pointerId)) return;
+            if (fingers.size) return take();          // one finger of a pinch lifted: carry on with the other
+            editor.classList.remove('dragging');
+            if (dragging || pressed || e.type !== 'pointerup') { lastTap = null; return; }
+            // two quick taps on the empty grid: back to the fitted view
+            const tap = { ...where(e), t: e.timeStamp };
+            const twice = lastTap && tap.t - lastTap.t < 350 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 24;
+            if (twice) show(fit, 'glide');
+            lastTap = twice ? null : tap;
+        }
+        window.addEventListener('pointerup', letGo);
+        window.addEventListener('pointercancel', letGo);
+        // letting go of a drag isn't a click on whatever was under it
+        editor.addEventListener('click', e => {
+            if (dragging && e.detail && !e.target.closest('#pad')) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+        editor.addEventListener('dragstart', e => e.preventDefault());
 
         editor.addEventListener('wheel', e => {
             e.preventDefault();
-            const delta = e.deltaY * -0.002;
-            scale = Math.max(0.3, Math.min(scale * Math.exp(delta), 3));
-            updateTransform();
+            const { x, y } = where(e), step = e.deltaY * (e.deltaMode ? 16 : 1);
+            // a mouse wheel moves in notches, so ease them; a trackpad is already smooth
+            const notch = Math.abs(step) >= 50 && !e.ctrlKey;
+            if (!notch) hold();
+            zoomAt(x, y, Math.exp(-step * (e.ctrlKey ? .01 : .002)), notch ? 'fast' : '');
+            regrip();
         }, { passive: false });
 
-        // ── WIRES ────────────────────────────────────────────────────
-        function drawWires() {
-            [
-                { out:'project-node',   in:'download-node',   path:'wire-path-1', droop:40 },
-                { out:'project-node-2', in:'download-node-2', path:'wire-path-2', droop:10 }
-            ].forEach(c => {
-                const outN = document.getElementById(c.out);
-                const inN  = document.getElementById(c.in);
-                const wire = document.getElementById(c.path);
-                const sx = outN.offsetLeft + outN.offsetWidth, sy = outN.offsetTop + outN.offsetHeight / 2;
-                const ex = inN.offsetLeft,                     ey = inN.offsetTop  + inN.offsetHeight  / 2;
-                // sized to the gap, so a short wire doesn't tangle
-                const stiff = (ex - sx) / 2, droop = Math.min(c.droop, stiff);
-                wire.setAttribute('d', `M ${sx} ${sy} C ${sx+stiff} ${sy+droop}, ${ex-stiff} ${ey+droop}, ${ex} ${ey}`);
-            });
-        }
+        // ── THE PAD ──────────────────────────────────────────────────
+        pad.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.pan) {
+                const [dx, dy] = b.dataset.pan.split(' ').map(Number);
+                show({ s: view.s, x: view.x + dx * 100, y: view.y + dy * 100 }, 'glide');
+            } else if (b.dataset.zoom) zoomAt(editor.clientWidth / 2, editor.clientHeight / 2, +b.dataset.zoom, 'glide');
+            else show(fit, 'glide');
+        });
 
-        // ── FIT ──────────────────────────────────────────────────────
-        // Both projects are always in view: side by side or stacked, whichever
-        // shows them bigger, shrunk only if they don't fit, and kept clear of
-        // the pan/zoom pad. Runs on load and whenever the editor changes size.
-        const pad = document.querySelector('.nav-controls');
-        function measureFit(stacked) {
-            canvas.classList.toggle('stacked', stacked);
-            const nodes = [...canvas.querySelectorAll('.td-node')];
-            const w = Math.max(...nodes.map(n => n.offsetLeft + n.offsetWidth));
-            const h = Math.max(...nodes.map(n => n.offsetTop + n.offsetHeight));
-            const W = editor.clientWidth, H = editor.clientHeight;
-            const m = Math.min(24, W * .03, H * .06);   // breathing room at the edges
-            const place = room => {
-                const s = Math.min(1, (room - 2*m) / w, (H - 2*m) / h);
-                return { stacked, s, x: Math.min((W - w*s) / 2, room - m - w*s), y: (H - h*s) / 2 };
-            };
-            const view = place(W);
-            const underPad = pad.offsetWidth && view.x + w*view.s > pad.offsetLeft - m && view.y + h*view.s > pad.offsetTop - m;
-            return underPad ? place(pad.offsetLeft) : view;
+        /* Tabbing to a project that has been moved out of sight brings it back. */
+        network.addEventListener('focusin', e => {
+            const node = e.target.closest('.node');
+            if (!node || !node.matches(':focus-visible')) return;
+            hold();
+            const n = node.getBoundingClientRect(), r = editor.getBoundingClientRect(), m = 12;
+            const into = (a, b, low, high) => a < low ? low - a : b > high ? Math.max(high - b, low - a) : 0;
+            const dx = into(n.left, n.right, r.left + m, r.left + rightEdge() - m), dy = into(n.top, n.bottom, r.top + m, r.bottom - m);
+            if (dx || dy) show({ s: view.s, x: view.x + dx, y: view.y + dy }, 'glide');
+        });
+
+        // ── THE VIDEO ────────────────────────────────────────────────
+        /* The player only exists while it's open: an emptied one would leave a step
+           for the Back button to replay, unseen. */
+        const player = document.getElementById('player'), frame = player.querySelector('.screen');
+        const FADE = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--medium')) * 1000;
+        let closing = 0;
+
+        function openVideo(node) {
+            const video = document.createElement('iframe');
+            video.title = node.querySelector('.name').textContent;
+            video.allow = 'autoplay; fullscreen; picture-in-picture';
+            video.allowFullscreen = true;
+            video.addEventListener('load', () => video.classList.add('in'));
+            video.src = `https://player.vimeo.com/video/${node.dataset.video}?title=0&byline=0&portrait=0&autoplay=1`;
+            clearTimeout(closing);
+            frame.style.setProperty('--shape', node.dataset.shape);
+            frame.replaceChildren(video);
+            player.setAttribute('aria-label', video.title);
+            if (!player.open) player.showModal();     // moves the focus in, and back out when it closes
+            void player.offsetWidth;                  // lets the fade start from nothing
+            player.classList.add('in');
         }
-        function fitView() {
-            const row = measureFit(false), stack = measureFit(true);
-            const best = stack.s > row.s ? stack : row;
-            canvas.classList.toggle('stacked', best.stacked);
-            panX = best.x; panY = best.y; scale = best.s;
-            updateTransform();
+        function closeVideo() {
+            player.classList.remove('in');
+            clearTimeout(closing);
+            closing = setTimeout(() => player.close(), CALM.matches ? 0 : FADE);
         }
-        new ResizeObserver(fitView).observe(editor);
+        network.querySelectorAll('.node.video').forEach(node => node.addEventListener('click', () => openVideo(node)));
+        player.addEventListener('click', e => { if (!e.target.closest('.screen')) closeVideo(); });
+        player.addEventListener('cancel', e => { e.preventDefault(); closeVideo(); });      // Escape
+        player.addEventListener('close', () => { if (player.open) return; clearTimeout(closing); player.classList.remove('in'); frame.replaceChildren(); });
     </script>
 </body>
 </html>
